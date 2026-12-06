@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Custom Hextech Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(7, 10, 18, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(200, 155, 60, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 155, 60, 0.55);
+}
+
+@keyframes pulse-border {
+  0%,
+  100% {
+    border-color: rgba(244, 63, 94, 0.55);
+    box-shadow: 0 0 24px -4px rgba(244, 63, 94, 0.35);
+  }
+  50% {
+    border-color: rgba(244, 63, 94, 0.95);
+    box-shadow: 0 0 36px 0px rgba(244, 63, 94, 0.6);
+  }
+}
+
+.animate-alert-glow {
+  animation: pulse-border 2.2s ease-in-out infinite;
+}
