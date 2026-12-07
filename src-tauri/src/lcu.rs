@@ -33,6 +33,7 @@ pub struct LcuSnapshot {
     pub connected: bool,
     pub is_mock: bool,
     pub phase: String,
+    pub queue_id: Option<i32>,
     pub current_summoner: Option<String>,
     pub current_puuid: Option<String>,
     pub region: String,
@@ -46,6 +47,7 @@ impl Default for LcuSnapshot {
             connected: false,
             is_mock: false,
             phase: "Disconnected".to_string(),
+            queue_id: None,
             current_summoner: None,
             current_puuid: None,
             region: "EUNE".to_string(),
@@ -74,7 +76,7 @@ impl SharedLcuState {
     pub fn new() -> Self {
         let http_lcu = Client::builder()
             .danger_accept_invalid_certs(true)
-            .timeout(Duration::from_millis(1800))
+            .timeout(Duration::from_millis(5000))
             .build()
             .unwrap_or_else(|_| Client::new());
 
@@ -188,7 +190,7 @@ pub async fn discover_credentials() -> Option<ClientCredentials> {
     try_read_lockfile_fallback()
 }
 
-async fn lcu_get_json(client: &Client, port: u16, token: &str, path: &str) -> Option<Value> {
+pub async fn lcu_get_json(client: &Client, port: u16, token: &str, path: &str) -> Option<Value> {
     let url = format!("https://127.0.0.1:{}{}", port, path);
     let resp = client
         .get(&url)
@@ -201,6 +203,135 @@ async fn lcu_get_json(client: &Client, port: u16, token: &str, path: &str) -> Op
         return None;
     }
     resp.json::<Value>().await.ok()
+}
+
+pub async fn lcu_post_empty(
+    client: &Client,
+    port: u16,
+    token: &str,
+    path: &str,
+) -> Result<(), String> {
+    let url = format!("https://127.0.0.1:{}{}", port, path);
+    let resp = client
+        .post(&url)
+        .basic_auth("riot", Some(token))
+        .send()
+        .await
+        .map_err(|e| format!("Błąd połączenia z LCU: {}", e))?;
+
+    if resp.status().is_success() {
+        return Ok(());
+    }
+
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if let Ok(json_val) = serde_json::from_str::<Value>(&body) {
+        if let Some(msg) = json_val.get("message").and_then(|v| v.as_str()) {
+            return Err(format!("LCU ({}): {}", status, msg));
+        }
+    }
+    Err(format!("LCU zwróciło błąd {} dla {}", status, path))
+}
+
+pub async fn lcu_post_json(
+    client: &Client,
+    port: u16,
+    token: &str,
+    path: &str,
+    body: &Value,
+) -> Result<(), String> {
+    let url = format!("https://127.0.0.1:{}{}", port, path);
+    let resp = client
+        .post(&url)
+        .basic_auth("riot", Some(token))
+        .json(body)
+        .send()
+        .await
+        .map_err(|e| format!("Błąd połączenia z LCU: {}", e))?;
+
+    if resp.status().is_success() {
+        return Ok(());
+    }
+
+    let status = resp.status();
+    let text = resp.text().await.unwrap_or_default();
+    if let Ok(json_val) = serde_json::from_str::<Value>(&text) {
+        if let Some(msg) = json_val.get("message").and_then(|v| v.as_str()) {
+            return Err(format!("LCU ({}): {}", status, msg));
+        }
+    }
+    Err(format!("LCU zwróciło błąd {} dla {}", status, path))
+}
+
+pub async fn start_matchmaking_via_lcu(
+    state: &SharedLcuState,
+    target_queue_id: Option<i32>,
+) -> Result<String, String> {
+    let creds = {
+        let guard = state.credentials.read().await;
+        guard.clone()
+    }
+    .ok_or_else(|| "Klient League of Legends nie jest uruchomiony.".to_string())?;
+
+    if let Some(phase_val) = lcu_get_json(
+        &state.http_lcu,
+        creds.lcu_port,
+        &creds.lcu_token,
+        "/lol-gameflow/v1/gameflow-phase",
+    )
+    .await
+    {
+        let phase = phase_val.as_str().unwrap_or("");
+        match phase {
+            "Matchmaking" | "ReadyCheck" => {
+                return Ok("Już jesteś w kolejce!".to_string());
+            }
+            "ChampSelect" | "InProgress" | "GameStart" | "Reconnect" => {
+                return Err("Jesteś już w trakcie wyboru bohaterów lub meczu.".to_string());
+            }
+            _ => {}
+        }
+    }
+
+    let current_queue_id = lcu_get_json(
+        &state.http_lcu,
+        creds.lcu_port,
+        &creds.lcu_token,
+        "/lol-lobby/v2/lobby",
+    )
+    .await
+    .and_then(|val| val.pointer("/gameConfig/queueId").and_then(|v| v.as_i64()))
+    .map(|n| n as i32);
+
+    let needs_lobby = match (current_queue_id, target_queue_id) {
+        (None, _) => true,
+        (Some(cur), Some(target)) if cur != target => true,
+        _ => false,
+    };
+
+    if needs_lobby {
+        let q_id = target_queue_id.unwrap_or(420);
+        lcu_post_json(
+            &state.http_lcu,
+            creds.lcu_port,
+            &creds.lcu_token,
+            "/lol-lobby/v2/lobby",
+            &serde_json::json!({ "queueId": q_id }),
+        )
+        .await?;
+        tokio::time::sleep(Duration::from_millis(350)).await;
+    }
+
+    lcu_post_empty(
+        &state.http_lcu,
+        creds.lcu_port,
+        &creds.lcu_token,
+        "/lol-lobby/v2/lobby/matchmaking/search",
+    )
+    .await?;
+
+    let final_queue = target_queue_id.or(current_queue_id).unwrap_or(420);
+    Ok(format!("Uruchomiono szukanie meczu (queueId: {}).", final_queue))
 }
 
 async fn fetch_summoner_by_puuid(
@@ -668,6 +799,7 @@ pub fn build_mock_snapshot() -> LcuSnapshot {
         connected: true,
         is_mock: true,
         phase: "ChampSelect".to_string(),
+        queue_id: Some(420),
         current_summoner: Some("TwojeKonto#EUNE".to_string()),
         current_puuid: Some("mock-self-puuid".to_string()),
         region: "EUNE".to_string(),
@@ -706,6 +838,7 @@ pub fn spawn_lcu_watcher(app: AppHandle, state: Arc<SharedLcuState>) {
                     connected: false,
                     is_mock: false,
                     phase: "Disconnected".to_string(),
+                    queue_id: None,
                     current_summoner: None,
                     current_puuid: None,
                     region: "EUNE".to_string(),
@@ -733,6 +866,20 @@ pub fn spawn_lcu_watcher(app: AppHandle, state: Arc<SharedLcuState>) {
             };
 
             let phase = phase_val.as_str().unwrap_or("None").to_string();
+
+            let queue_id = if matches!(phase.as_str(), "Lobby" | "Matchmaking" | "ReadyCheck") {
+                lcu_get_json(
+                    &state.http_lcu,
+                    creds.lcu_port,
+                    &creds.lcu_token,
+                    "/lol-lobby/v2/lobby",
+                )
+                .await
+                .and_then(|val| val.pointer("/gameConfig/queueId").and_then(|v| v.as_i64()))
+                .map(|n| n as i32)
+            } else {
+                None
+            };
 
             // Pobierz dane zalogowanego gracza i regionu
             let mut self_puuid = String::new();
@@ -815,6 +962,7 @@ pub fn spawn_lcu_watcher(app: AppHandle, state: Arc<SharedLcuState>) {
                 connected: true,
                 is_mock: false,
                 phase: phase.clone(),
+                queue_id,
                 current_summoner,
                 current_puuid: if self_puuid.is_empty() {
                     None
@@ -829,7 +977,11 @@ pub fn spawn_lcu_watcher(app: AppHandle, state: Arc<SharedLcuState>) {
             *state.snapshot.write().await = next_snapshot.clone();
             let _ = app.emit("lcu-update", &next_snapshot);
 
-            let sleep_ms = if phase == "ChampSelect" { 1800 } else { 3000 };
+            let sleep_ms = match phase.as_str() {
+                "Lobby" | "Matchmaking" | "ReadyCheck" => 750,
+                "ChampSelect" => 1500,
+                _ => 2500,
+            };
             tokio::time::sleep(Duration::from_millis(sleep_ms)).await;
         }
     });

@@ -11,6 +11,7 @@ const BROWSER_MOCK_SNAPSHOT: LcuSnapshot = {
   connected: true,
   isMock: true,
   phase: "ChampSelect",
+  queueId: 420,
   currentSummoner: "TwojeKonto#EUNE",
   currentPuuid: "mock-self-puuid",
   region: "EUNE",
@@ -96,6 +97,7 @@ const EMPTY_SNAPSHOT: LcuSnapshot = {
   connected: false,
   isMock: false,
   phase: "Disconnected",
+  queueId: null,
   currentSummoner: null,
   currentPuuid: null,
   region: "EUNE",
@@ -150,6 +152,26 @@ export async function lookupRiotId(
     }
   }
   return null;
+}
+
+export async function lcuGet(path: string): Promise<unknown | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invoke<unknown>("lcu_get", { path });
+  } catch {
+    return null;
+  }
+}
+
+export async function startLcuMatchmaking(
+  queueId?: number | null
+): Promise<string> {
+  if (isTauriRuntime()) {
+    return invoke<string>("start_lcu_matchmaking", {
+      queueId: queueId ?? null,
+    });
+  }
+  return `Tryb podglądu (przeglądarka): uruchomiono szukanie meczu (queueId: ${queueId ?? 420}). W aplikacji .exe automatycznie klika „Znajdź mecz” w LoL.`;
 }
 
 export async function showAlertOverlay(payload: OverlayAlertPayload): Promise<void> {

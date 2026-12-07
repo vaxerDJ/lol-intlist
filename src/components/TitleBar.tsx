@@ -1,16 +1,12 @@
 import React from "react";
-import {
-  Bell,
-  BellOff,
-  FlaskConical,
-  Minus,
-  Radio,
-  ShieldAlert,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Bell, BellOff, FlaskConical, Minus, Search, X } from "lucide-react";
 import { AppSettings, LcuSnapshot } from "../types";
-import { hideWindowToTray, minimizeMainWindow } from "../lib/tauriBridge";
+import {
+  hideWindowToTray,
+  isTauriRuntime,
+  minimizeMainWindow,
+} from "../lib/tauriBridge";
+import { BrandLogo } from "./BrandLogo";
 
 interface TitleBarProps {
   lcu: LcuSnapshot;
@@ -18,19 +14,20 @@ interface TitleBarProps {
   isCloudReady: boolean;
   onToggleSound: () => void;
   onToggleMock: () => void;
+  onOpenSearch?: () => void;
 }
 
 const PHASE_LABELS: Record<string, string> = {
-  Disconnected: "Oczekiwanie na klienta LoL",
-  None: "Klient LoL otwarty",
-  Lobby: "W Lobby",
-  Matchmaking: "W kolejce...",
-  ReadyCheck: "Znaleziono mecz!",
-  ChampSelect: "CHAMP SELECT • Skanowanie aktywne",
+  Disconnected: "LoL offline",
+  None: "Klient otwarty",
+  Lobby: "W lobby",
+  Matchmaking: "W kolejce",
+  ReadyCheck: "Akceptacja meczu",
+  ChampSelect: "Champ Select",
   GameStart: "Start meczu",
-  InProgress: "W trakcie gry (10 graczy)",
-  PreEndOfGame: "Koniec meczu (Honor)",
-  EndOfGame: "Ekran pomeczowy",
+  InProgress: "W grze",
+  PreEndOfGame: "Koniec gry",
+  EndOfGame: "Podsumowanie",
 };
 
 export const TitleBar: React.FC<TitleBarProps> = ({
@@ -39,138 +36,113 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   isCloudReady,
   onToggleSound,
   onToggleMock,
+  onOpenSearch,
 }) => {
   const phaseLabel = PHASE_LABELS[lcu.phase] ?? lcu.phase;
 
   return (
     <header
       data-tauri-drag-region
-      className="h-12 px-4 flex items-center justify-between bg-[#090E1A]/95 border-b border-amber-500/20 select-none shrink-0"
+      className="h-11 px-4 flex items-center justify-between bg-[#09090B] border-b border-white/[0.07] select-none shrink-0"
     >
-      {/* Lewa strona: Logo + Status LCU */}
-      <div className="flex items-center gap-3 pointer-events-none">
-        <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500/25 to-rose-500/20 border border-amber-400/50 flex items-center justify-center shadow-hextech">
-          <ShieldAlert className="w-4 h-4 text-amber-300" />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-extrabold tracking-tight text-sm text-amber-100">
-            INT<span className="text-amber-400">LISTA</span>
-          </span>
-          <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono-code">
-            Alt+I
-          </span>
-        </div>
+      {/* Lewa strona */}
+      <div className="flex items-center gap-2.5 pointer-events-none">
+        <BrandLogo className="w-5 h-5" />
+        <span className="font-semibold text-[13px] tracking-tight text-zinc-100">
+          squad
+        </span>
+        <span className="kbd-badge">Alt+I</span>
 
-        <div className="h-4 w-px bg-slate-800 mx-1" />
+        <div className="h-3.5 w-px bg-white/[0.07] mx-1" />
 
-        {/* Status klienta LoL */}
-        <div
-          className={`flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium border ${
-            lcu.isMock
-              ? "bg-purple-500/15 border-purple-400/40 text-purple-200"
-              : lcu.connected
-              ? lcu.phase === "ChampSelect"
-                ? "bg-emerald-500/15 border-emerald-400/50 text-emerald-200"
-                : "bg-cyan-500/10 border-cyan-400/30 text-cyan-200"
-              : "bg-slate-800/70 border-slate-700/80 text-slate-400"
-          }`}
-        >
+        <div className="flex items-center gap-2 text-xs text-zinc-400">
           <span
-            className={`w-2 h-2 rounded-full ${
+            className={`w-1.5 h-1.5 rounded-full ${
               lcu.isMock
-                ? "bg-purple-400 animate-pulse"
+                ? "bg-indigo-400"
                 : lcu.connected
-                ? "bg-emerald-400 animate-pulse"
-                : "bg-slate-500"
+                ? "bg-emerald-400"
+                : "bg-zinc-600"
             }`}
           />
-          <span>{lcu.isMock ? "Symulacja: Champ Select" : phaseLabel}</span>
+          <span>{lcu.isMock ? "Symulacja lobby" : phaseLabel}</span>
           {lcu.currentSummoner && (
-            <span className="text-slate-400 font-mono-code text-[11px]">
-              ({lcu.currentSummoner})
+            <span className="text-zinc-500 font-mono-code text-[11px]">
+              · {lcu.currentSummoner}
             </span>
           )}
         </div>
       </div>
 
-      {/* Prawa strona: Przyciski akcji i kontrolki okna */}
-      <div className="flex items-center gap-2">
-        {/* Status bazy */}
-        <div
-          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border ${
-            isCloudReady
-              ? "bg-emerald-950/50 border-emerald-500/30 text-emerald-300"
-              : "bg-amber-950/40 border-amber-500/30 text-amber-300"
-          }`}
-          title={
-            isCloudReady
-              ? "Połączono ze wspólną bazą Supabase Realtime"
-              : "Tryb lokalny Demo — skonfiguruj Kod Ekipy w Ustawieniach"
-          }
+      {/* Środek: Command Palette Trigger */}
+      {onOpenSearch && (
+        <button
+          onClick={onOpenSearch}
+          className="hidden md:flex items-center justify-between gap-6 px-3 py-1.5 rounded-lg bg-[#111114] hover:bg-[#18181C] border border-white/[0.07] hover:border-white/[0.12] text-xs text-zinc-500 hover:text-zinc-300 w-64 transition-all duration-150 ease-out"
         >
-          {isCloudReady ? (
-            <>
-              <Radio className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Chmura Ekipy</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Tryb Demo</span>
-            </>
-          )}
-        </div>
+          <span className="flex items-center gap-2">
+            <Search className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Szukaj profilu lub gracza...</span>
+          </span>
+          <span className="kbd-badge">Ctrl+K</span>
+        </button>
+      )}
 
-        {/* Przycisk symulacji Champ Selectu */}
+      {/* Prawa strona */}
+      <div className="flex items-center gap-1.5">
+        <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] text-zinc-500">
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              isCloudReady ? "bg-emerald-400" : "bg-zinc-600"
+            }`}
+          />
+          {isCloudReady ? "Live" : "Demo"}
+        </span>
+
         <button
           onClick={onToggleMock}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition border ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-150 ease-out border ${
             lcu.isMock
-              ? "bg-purple-500/25 border-purple-400/60 text-purple-100 hover:bg-purple-500/35"
-              : "bg-slate-800/80 border-slate-700 text-slate-300 hover:border-amber-400/50 hover:text-amber-200"
+              ? "bg-indigo-500/20 text-indigo-200 border-indigo-400/35"
+              : "bg-[#111114] hover:bg-[#18181C] border-white/[0.07] hover:border-white/[0.13] text-zinc-400 hover:text-zinc-200"
           }`}
-          title="Przetestuj wykrywanie intera w Champ Selecie i wyskakujący alert bez włączania LoL-a"
+          title="Przetestuj wykrywanie w lobby"
         >
-          <FlaskConical className="w-3.5 h-3.5" />
-          <span>{lcu.isMock ? "Wyłącz test" : "Test Lobby"}</span>
+          <FlaskConical className="w-3.5 h-3.5" strokeWidth={1.5} />
+          <span>{lcu.isMock ? "Zakończ test" : "Symuluj lobby"}</span>
         </button>
 
-        {/* Dźwięk */}
         <button
           onClick={onToggleSound}
-          className={`p-1.5 rounded-md border transition ${
-            settings.soundEnabled
-              ? "bg-slate-800/70 border-slate-700 text-amber-300 hover:border-amber-400/50"
-              : "bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300"
-          }`}
-          title={settings.soundEnabled ? "Dźwięk ostrzeżeń włączony" : "Dźwięk wyciszony"}
+          className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-[#18181C] transition-colors duration-150 ease-out"
+          title={settings.soundEnabled ? "Dźwięk włączony" : "Dźwięk wyciszony"}
         >
           {settings.soundEnabled ? (
-            <Bell className="w-4 h-4" />
+            <Bell className="w-3.5 h-3.5" strokeWidth={1.5} />
           ) : (
-            <BellOff className="w-4 h-4" />
+            <BellOff className="w-3.5 h-3.5 text-zinc-600" strokeWidth={1.5} />
           )}
         </button>
 
-        <div className="h-4 w-px bg-slate-800 mx-0.5" />
-
-        {/* Minimalizuj */}
-        <button
-          onClick={() => void minimizeMainWindow()}
-          className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition"
-          title="Minimalizuj"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-
-        {/* Ukryj do zasobnika (Tray) */}
-        <button
-          onClick={() => void hideWindowToTray()}
-          className="p-1.5 rounded-md text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition"
-          title="Ukryj do zasobnika systemowego (działa w tle obok Reveala)"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {isTauriRuntime() && (
+          <>
+            <div className="h-3.5 w-px bg-white/[0.07] mx-0.5" />
+            <button
+              onClick={() => void minimizeMainWindow()}
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-[#18181C] transition-colors duration-150 ease-out"
+              title="Minimalizuj"
+            >
+              <Minus className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              onClick={() => void hideWindowToTray()}
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-[#18181C] transition-colors duration-150 ease-out"
+              title="Ukryj w tle"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+          </>
+        )}
       </div>
     </header>
   );

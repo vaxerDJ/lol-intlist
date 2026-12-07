@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertOctagon, ExternalLink, RefreshCw, ShieldAlert, X } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
 import { OverlayAlertPayload } from "../types";
 import { getChampionIconUrl, TAG_META } from "../lib/champions";
 import {
@@ -8,6 +8,7 @@ import {
   openMainWindow,
   subscribeOverlayAlert,
 } from "../lib/tauriBridge";
+import { BrandLogo } from "./BrandLogo";
 
 interface OverlayWindowProps {
   inlinePayload?: OverlayAlertPayload | null;
@@ -75,119 +76,102 @@ export const OverlayWindow: React.FC<OverlayWindowProps> = ({
   return (
     <div className="p-2 w-full h-full select-none">
       <div
-        className={`rounded-2xl overflow-hidden backdrop-blur-xl border-2 shadow-2xl ${
+        className={`rounded-xl overflow-hidden bg-[#111114]/95 backdrop-blur-xl border ${
           isCritical
-            ? "bg-[#120810]/95 border-rose-500 shadow-crimson"
-            : "bg-[#0D1322]/95 border-amber-400/80 shadow-hextech"
+            ? "border-rose-500/40 border-l-2 border-l-rose-500"
+            : "border-white/[0.10] border-l-2 border-l-indigo-400"
         }`}
       >
-        {/* Pasek nagłówka HUD (przeciągalny w Tauri) */}
         <div
           data-tauri-drag-region
-          className={`px-4 py-2.5 flex items-center justify-between ${
-            isCritical
-              ? "bg-gradient-to-r from-rose-600/35 via-rose-900/20 to-transparent border-b border-rose-500/40"
-              : "bg-gradient-to-r from-amber-500/25 to-transparent border-b border-amber-500/30"
-          }`}
+          className="px-3.5 py-2.5 border-b border-white/[0.06] flex items-center justify-between"
         >
           <div className="flex items-center gap-2 pointer-events-none">
-            {isCritical ? (
-              <AlertOctagon className="w-5 h-5 text-rose-400 animate-bounce" />
-            ) : (
-              <ShieldAlert className="w-5 h-5 text-amber-400" />
-            )}
-            <span className="font-extrabold text-xs tracking-wider uppercase text-white">
-              {isCritical
-                ? "🚨 DODGE ZALECANY • WYKRYTO INTERA!"
-                : "⚠️ OSTRZEŻENIE INT LISTY W LOBBY"}
+            <BrandLogo className="w-4 h-4" />
+            <span
+              className={`font-semibold text-xs ${
+                isCritical ? "text-rose-300" : "text-zinc-100"
+              }`}
+            >
+              {isCritical ? "Zalecany dodge w lobby" : "Notatka o graczu w lobby"}
             </span>
           </div>
 
           <button
             onClick={handleDismiss}
-            className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition"
-            title="Ukryj ostrzeżenie"
+            className="p-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition duration-150"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Lista dopasowanych graczy */}
-        <div className="p-3.5 space-y-2.5 max-h-[245px] overflow-y-auto">
+        <div className="px-3.5 divide-y divide-white/[0.06] max-h-[245px] overflow-y-auto">
           {payload.matches.map(({ participant, record, renameDetected }) => {
             const note = record.notes[0];
             return (
               <div
                 key={record.id}
-                className="p-2.5 rounded-xl bg-black/45 border border-white/10 space-y-1.5"
+                className="py-2.5 space-y-1.5"
               >
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={getChampionIconUrl(participant.championId)}
-                    alt=""
-                    className="w-9 h-9 rounded-lg border border-slate-700 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-extrabold text-sm text-white truncate">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={getChampionIconUrl(participant.championId)}
+                      alt=""
+                      className="w-7 h-7 rounded-md border border-white/10 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-xs text-zinc-100 truncate font-num">
                         {participant.gameName}
-                        <span className="text-slate-400 font-mono-code font-normal">
-                          #{participant.tagLine}
-                        </span>
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded border text-[10px] font-extrabold ${
-                          TAG_META[note.tag].badgeClass
-                        }`}
-                      >
-                        {note.tag}
-                      </span>
-                    </div>
-
-                    {(renameDetected || record.previous_aliases.length > 0) && (
-                      <div className="flex items-center gap-1 text-[11px] text-amber-300 font-mono-code">
-                        <RefreshCw className="w-3 h-3 shrink-0" />
-                        <span className="truncate">
-                          Dawniej:{" "}
+                        <span className="text-zinc-500 font-normal">#{participant.tagLine}</span>
+                      </div>
+                      {(renameDetected || record.previous_aliases.length > 0) && (
+                        <div className="text-[10px] text-zinc-500 font-num truncate">
+                          dawniej:{" "}
                           {renameDetected ||
                             record.previous_aliases[
                               record.previous_aliases.length - 1
                             ]}
-                        </span>
-                      </div>
-                    )}
+                        </div>
+                      )}
+                    </div>
                   </div>
+
+                  <span
+                    className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold font-num shrink-0 ${
+                      TAG_META[note.tag].badgeClass
+                    }`}
+                  >
+                    {note.tag}
+                  </span>
                 </div>
 
-                <p className="text-xs text-slate-100 leading-snug bg-white/5 px-2.5 py-1.5 rounded-lg border border-white/5">
+                <p className="text-xs text-zinc-200 leading-snug">
                   „{note.reason}”
                 </p>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span>
-                    Wpisał: <strong className="text-slate-200">{note.added_by}</strong>
-                  </span>
-                  <span>Spotkany {record.encounters_count}x</span>
+                <div className="flex items-center justify-between text-[10px] text-zinc-500 font-num">
+                  <span>Dodał {note.added_by}</span>
+                  <span>Spotkany {record.encounters_count}×</span>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* Dolny pasek akcji */}
-        <div className="px-3.5 py-2 bg-black/40 border-t border-white/10 flex items-center justify-between">
+        <div className="px-3.5 py-2 border-t border-white/[0.06] flex items-center justify-between">
           <button
             onClick={handleOpenDetails}
-            className="text-xs font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1 transition"
+            className="text-xs font-medium text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 transition duration-150"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span>Otwórz pełną kartotekę</span>
+            <span>Otwórz aplikację</span>
+            <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
           <button
             onClick={handleDismiss}
-            className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition"
+            className="btn-secondary-sleek px-3 py-1 text-xs font-medium"
           >
-            Zrozumiałem
+            Ukryj
           </button>
         </div>
       </div>

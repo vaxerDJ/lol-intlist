@@ -1,14 +1,5 @@
 import React, { useMemo, useState } from "react";
-import {
-  Check,
-  Copy,
-  Fingerprint,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-  UserPlus,
-} from "lucide-react";
+import { Check, Copy, Plus, Search, Trash2, Upload } from "lucide-react";
 import { NoteTag, TrackedPlayer } from "../types";
 import { TAG_META } from "../lib/champions";
 import { PrefillTarget } from "./AddNoteModal";
@@ -17,6 +8,7 @@ interface IntListViewProps {
   players: TrackedPlayer[];
   onOpenAddModal: (target: PrefillTarget | null) => void;
   onDeleteNote: (noteId: string, playerId: string) => Promise<void>;
+  onOpenImport?: () => void;
 }
 
 const FILTER_OPTIONS: Array<"ALL" | NoteTag> = [
@@ -45,6 +37,7 @@ export const IntListView: React.FC<IntListViewProps> = ({
   players,
   onOpenAddModal,
   onDeleteNote,
+  onOpenImport,
 }) => {
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<"ALL" | NoteTag>("ALL");
@@ -54,13 +47,14 @@ export const IntListView: React.FC<IntListViewProps> = ({
     const q = query.trim().toLowerCase();
     return players.filter((p) => {
       if (activeFilter !== "ALL") {
-        const hasTag = p.notes.some((n) => n.tag === activeFilter);
-        if (!hasTag) return false;
+        if (!p.notes.some((n) => n.tag === activeFilter)) return false;
       }
       if (!q) return true;
 
       const fullRiotId = `${p.game_name}#${p.tag_line}`.toLowerCase();
-      const aliasMatch = p.previous_aliases.some((a) => a.toLowerCase().includes(q));
+      const aliasMatch = p.previous_aliases.some((a) =>
+        a.toLowerCase().includes(q)
+      );
       const noteMatch = p.notes.some(
         (n) =>
           n.reason.toLowerCase().includes(q) ||
@@ -79,138 +73,139 @@ export const IntListView: React.FC<IntListViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Pasek wyszukiwania + dodawanie */}
-      <div className="flex flex-col sm:flex-row gap-2.5">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+    <div className="space-y-5">
+      {/* Nagłówek */}
+      <div className="flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight text-white">
+            Int lista
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Wspólna baza notatek o graczach śledzona po niezmiennym PUUID.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {onOpenImport && (
+            <button
+              onClick={onOpenImport}
+              className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Importuj tekst</span>
+            </button>
+          )}
+          <button
+            onClick={() => onOpenAddModal(null)}
+            className="btn-primary-sleek px-3.5 py-1.5 font-medium text-xs inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Dodaj wpis</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Wyszukiwarka + filtry */}
+      <div className="space-y-3">
+        <div className="relative">
+          <Search
+            className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+            strokeWidth={1.5}
+          />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Szukaj po nicku, dawnym nicku, postaci, autorze lub treści notatki..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B101D] border border-slate-800 focus:border-amber-400/60 focus:outline-none text-sm text-slate-100"
+            placeholder="Szukaj po nicku, dawnym nicku, autorze lub treści notatki..."
+            className="w-full pl-10 pr-4 py-2 rounded-lg bg-[#111114] border border-white/[0.07] focus:border-indigo-400/40 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-600 transition duration-150"
           />
         </div>
-        <button
-          onClick={() => onOpenAddModal(null)}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-hextech shrink-0 transition"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Nowy wpis</span>
-        </button>
-      </div>
 
-      {/* Filtry tagów */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {FILTER_OPTIONS.map((opt) => {
-            const active = activeFilter === opt;
-            return (
-              <button
-                key={opt}
-                onClick={() => setActiveFilter(opt)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
-                  active
-                    ? opt === "ALL"
-                      ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
-                      : TAG_META[opt].badgeClass
-                    : "bg-slate-900/70 border-slate-800 text-slate-400 hover:border-slate-700"
-                }`}
-              >
-                {opt === "ALL" ? `Wszyscy (${players.length})` : opt}
-              </button>
-            );
-          })}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {FILTER_OPTIONS.map((opt) => {
+              const active = activeFilter === opt;
+              const activeClass =
+                opt === "ALL"
+                  ? "bg-indigo-500/15 text-indigo-200 border-indigo-400/35"
+                  : TAG_META[opt].badgeClass;
+              return (
+                <button
+                  key={opt}
+                  onClick={() => setActiveFilter(opt)}
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition duration-150 ${
+                    active
+                      ? activeClass
+                      : "bg-[#111114] text-zinc-400 hover:bg-[#18181C] hover:text-zinc-200 border-white/[0.07]"
+                  }`}
+                >
+                  {opt === "ALL" ? (
+                    <span>
+                      Wszyscy <span className="font-num opacity-80">({players.length})</span>
+                    </span>
+                  ) : (
+                    <span className="font-num">{opt}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-xs text-zinc-600 font-num">
+            Wyników: {filtered.length}
+          </span>
         </div>
-        <span className="text-xs text-slate-500">
-          Wyświetlono: <strong className="text-slate-300">{filtered.length}</strong> graczy
-        </span>
       </div>
 
-      {/* Lista kartotek */}
+      {/* Lista graczy */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0B101D]/60 p-10 text-center text-sm text-slate-400">
-          Brak pasujących graczy w kartotece.
+        <div className="surface-card p-10 text-center text-xs text-zinc-500">
+          Brak pasujących wpisów.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filtered.map((player) => {
             const fullRiotId = `${player.game_name}#${player.tag_line}`;
-            const highestSeverity = Math.max(
-              ...player.notes.map((n) => n.severity),
-              1
-            );
-
             return (
               <div
                 key={player.id}
-                className={`rounded-2xl p-4 border transition ${
-                  highestSeverity >= 3
-                    ? "bg-gradient-to-br from-rose-950/25 to-[#0E1526] border-rose-500/40"
-                    : highestSeverity === 2
-                    ? "bg-[#0F172A]/90 border-amber-500/30"
-                    : "bg-[#0F172A]/80 border-slate-800"
-                }`}
+                className="surface-card p-4 space-y-3 hover:border-white/[0.12]"
               >
-                {/* Nagłówek karty gracza */}
                 <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div className="space-y-1">
+                  <div className="space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-base font-extrabold text-white">
+                      <span className="text-sm font-semibold text-zinc-100">
                         {player.game_name}
-                        <span className="text-slate-400 font-mono-code font-normal">
+                        <span className="text-zinc-500 font-num font-normal">
                           #{player.tag_line}
                         </span>
                       </span>
 
                       <button
                         onClick={() => handleCopy(player.id, fullRiotId)}
-                        className="p-1 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white transition"
-                        title="Skopiuj RiotID#TAG"
+                        className="p-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition duration-150"
+                        title="Kopiuj Riot ID"
                       >
                         {copiedId === player.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={1.5} />
                         ) : (
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
                         )}
                       </button>
 
-                      {player.puuid ? (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300 font-mono-code"
-                          title={`Śledzony po niezmiennym PUUID: ${player.puuid}`}
-                        >
-                          <Fingerprint className="w-3 h-3" />
-                          PUUID aktywne
-                        </span>
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[11px] text-slate-400"
-                          title="PUUID zostanie automatycznie przypisane przy pierwszym spotkaniu w lobby"
-                        >
-                          Tylko RiotID
+                      <span className="text-[11px] text-zinc-500 font-num">
+                        · spotkany {player.encounters_count}×
+                      </span>
+
+                      {player.puuid && (
+                        <span className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.06] text-[10px] text-zinc-400 font-num">
+                          PUUID
                         </span>
                       )}
-
-                      <span className="text-xs text-slate-400">
-                        • Spotkany:{" "}
-                        <strong className="text-amber-300">
-                          {player.encounters_count}x
-                        </strong>
-                      </span>
                     </div>
 
-                    {/* Historia poprzednich nicków */}
                     {player.previous_aliases.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-xs text-amber-300/90">
-                        <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          Poprzednie nicki:{" "}
-                          <span className="font-mono-code text-amber-200">
-                            {player.previous_aliases.join(" → ")}
-                          </span>
-                        </span>
+                      <div className="text-[11px] text-zinc-500 font-num">
+                        Poprzednie nicki: {player.previous_aliases.join(" → ")}
                       </div>
                     )}
                   </div>
@@ -223,53 +218,48 @@ export const IntListView: React.FC<IntListViewProps> = ({
                         tagLine: player.tag_line,
                       })
                     }
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 border border-slate-700 hover:border-amber-400 text-xs font-bold text-slate-200 flex items-center gap-1 transition"
+                    className="btn-secondary-sleek px-2.5 py-1 text-xs font-medium"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Dopisz notatkę</span>
+                    + Dopisz
                   </button>
                 </div>
 
-                {/* Lista notatek przypisanych do tego gracza */}
-                <div className="mt-3 space-y-2">
+                {/* Czysty podział linią bez card-in-card */}
+                <div className="divide-y divide-white/[0.05] border-t border-white/[0.06] pt-1">
                   {player.notes.map((note) => (
                     <div
                       key={note.id}
-                      className="p-3 rounded-xl bg-[#080C16]/85 border border-slate-800/90 flex items-start justify-between gap-3"
+                      className="py-2.5 first:pt-2 last:pb-0 flex items-start justify-between gap-3"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap text-[11px] text-zinc-500">
                           <span
-                            className={`px-2 py-0.5 rounded border text-[10px] font-extrabold ${
+                            className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold font-num ${
                               TAG_META[note.tag].badgeClass
                             }`}
                           >
                             {note.tag}
                           </span>
                           {note.champion_played && (
-                            <span className="px-2 py-0.5 rounded bg-slate-800 text-[11px] font-semibold text-slate-300">
-                              Grał: {note.champion_played}
+                            <span className="text-zinc-300 font-medium">
+                              {note.champion_played}
                             </span>
                           )}
-                          <span className="text-xs text-slate-400">
-                            Dodał:{" "}
-                            <strong className="text-slate-200">
-                              {note.added_by}
-                            </strong>{" "}
-                            • {formatRelativeDate(note.created_at)}
+                          <span className="font-num">
+                            · {note.added_by} · {formatRelativeDate(note.created_at)}
                           </span>
                         </div>
-                        <p className="text-sm text-slate-100 leading-relaxed break-words">
+                        <p className="text-xs text-zinc-200 leading-relaxed break-words">
                           {note.reason}
                         </p>
                       </div>
 
                       <button
                         onClick={() => void onDeleteNote(note.id, player.id)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0"
-                        title="Usuń tę notatkę"
+                        className="p-1 rounded-md text-zinc-600 hover:text-rose-400 hover:bg-white/[0.04] transition duration-150 shrink-0"
+                        title="Usuń notatkę"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                       </button>
                     </div>
                   ))}

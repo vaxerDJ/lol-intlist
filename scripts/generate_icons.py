@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Generuje zestaw ikon aplikacji Tauri v2 (PNG RGBA + wielorozmiarowe Windows ICO + ICNS)
-w stylistyce Hextech Tactical (obsydianowe tło, heraldyczna złota tarcza SDF, czerwony wykrzyknik).
+Generuje minimalistyczne ikony aplikacji (Sleek Matte Black + ostry biały geometryczny sygnet
+dwóch przesuniętych rombów/ostrzy w stylu Linear / Raycast / Vercel).
 """
 
 import math
@@ -11,7 +11,6 @@ from pathlib import Path
 
 
 def sd_polygon(px: float, py: float, verts: list[tuple[float, float]]) -> float:
-    """Signed distance function dla wielokąta (ujemna wewnątrz, dodatnia na zewnątrz)."""
     d = math.inf
     s = 1.0
     n = len(verts)
@@ -42,16 +41,20 @@ def render_icon_rgba(size: int) -> bytes:
     buf = bytearray(size * size * 4)
     cx = (size - 1) / 2.0
     cy = (size - 1) / 2.0
-    aa = 2.4 / size
+    aa = 2.2 / size
 
-    # Symetryczna 6-kątna tarcza Hextech z ostrym grotem na dole
-    shield_verts = [
-        (0.0, -0.60),
-        (0.54, -0.46),
-        (0.48, 0.12),
-        (0.0, 0.64),
-        (-0.48, 0.12),
-        (-0.54, -0.46),
+    # Minimalistyczny geometryczny sygnet "S" z dwóch ostrych równoległoboków (jak w topowych apkach pro)
+    top_blade = [
+        (-0.14, -0.44),
+        (0.42, -0.44),
+        (0.18, -0.05),
+        (-0.38, -0.05),
+    ]
+    bot_blade = [
+        (-0.18, 0.05),
+        (0.38, 0.05),
+        (0.14, 0.44),
+        (-0.42, 0.44),
     ]
 
     for y in range(size):
@@ -61,7 +64,7 @@ def render_icon_rgba(size: int) -> bytes:
             idx = (y * size + x) * 4
 
             ax, ay = abs(nx), abs(ny)
-            corner_r = 0.24
+            corner_r = 0.23
             qx = max(ax - (0.92 - corner_r), 0.0)
             qy = max(ay - (0.92 - corner_r), 0.0)
             dist_bg = math.hypot(qx, qy) - corner_r
@@ -72,61 +75,35 @@ def render_icon_rgba(size: int) -> bytes:
 
             alpha = 1.0 - smoothstep(-aa, aa, dist_bg)
 
-            # Tło: obsydian z turkusowo-granatowym cieniem u góry
-            rad = math.hypot(nx, (ny + 0.2) * 0.9)
-            r = 11 + max(0.0, 1.0 - rad) * 14
-            g = 16 + max(0.0, 1.0 - rad) * 24
-            b = 29 + max(0.0, 1.0 - rad) * 42
+            # Matowa głęboka czerń z subtelnym górnym światłem (#16161A -> #09090B)
+            top_light = max(0.0, 0.65 - (ny + 0.85) * 0.45)
+            base_v = 10.0 + top_light * 14.0
+            r = base_v
+            g = base_v
+            b = base_v + 2.0
 
-            # Złota delikatna ramka kafelka
-            border_bg = 1.0 - smoothstep(0.0, 0.035, abs(dist_bg + 0.02))
-            r = r * (1 - border_bg * 0.55) + 205 * (border_bg * 0.55)
-            g = g * (1 - border_bg * 0.55) + 162 * (border_bg * 0.55)
-            b = b * (1 - border_bg * 0.55) + 74 * (border_bg * 0.55)
+            # Cieniutki, dyskretny szary obrys squircle (#27272A)
+            border_bg = 1.0 - smoothstep(0.0, 0.03, abs(dist_bg + 0.016))
+            b_mix = border_bg * 0.42
+            r = r * (1.0 - b_mix) + 68.0 * b_mix
+            g = g * (1.0 - b_mix) + 68.0 * b_mix
+            b = b * (1.0 - b_mix) + 74.0 * b_mix
 
-            # Tarcza Hextech SDF
-            sd_sh = sd_polygon(nx, ny, shield_verts)
-            in_outer = 1.0 - smoothstep(-aa, aa, sd_sh)
-            in_inner = 1.0 - smoothstep(-aa, aa, sd_sh + 0.095)
+            # Górne ostrze: czysta biel (#FAFAFA)
+            sd_top = sd_polygon(nx, ny, top_blade)
+            in_top = 1.0 - smoothstep(-aa, aa, sd_top)
+            if in_top > 0.0:
+                r = r * (1.0 - in_top) + 250.0 * in_top
+                g = g * (1.0 - in_top) + 250.0 * in_top
+                b = b * (1.0 - in_top) + 252.0 * in_top
 
-            if in_outer > 0.0:
-                # Wnętrze tarczy
-                glow = max(0.0, 1.0 - math.hypot(nx * 1.35, (ny - 0.02) * 1.25) * 1.45)
-                ir = 16 + glow * 88
-                ig = 18 + glow * 16
-                ib = 32 + glow * 30
-
-                # Złoty obrys Hextech (#C89B3C -> #F0E6D2)
-                gold_grad = max(0.0, min(1.0, 0.55 - ny * 0.55))
-                gr = 192 + 52 * gold_grad
-                gg = 145 + 78 * gold_grad
-                gb = 54 + 115 * gold_grad
-
-                sr = gr * (1.0 - in_inner) + ir * in_inner
-                sg = gg * (1.0 - in_inner) + ig * in_inner
-                sb = gb * (1.0 - in_inner) + ib * in_inner
-
-                r = r * (1.0 - in_outer) + sr * in_outer
-                g = g * (1.0 - in_outer) + sg * in_outer
-                b = b * (1.0 - in_outer) + sb * in_outer
-
-            # Wykrzyknik alarmowy wewnątrz tarczy (SDF kapsuły zwężanej + kropka)
-            t_bar = max(0.0, min(1.0, (ny + 0.30) / 0.38))
-            bar_r = 0.088 - t_bar * 0.028
-            cy_clamped = max(-0.30, min(0.08, ny))
-            sd_bar = math.hypot(nx, ny - cy_clamped) - bar_r
-            sd_dot = math.hypot(nx, ny - 0.285) - 0.078
-            sd_exc = min(sd_bar, sd_dot)
-
-            in_exc = 1.0 - smoothstep(-aa, aa, sd_exc)
-            if in_exc > 0.0:
-                hi = max(0.0, min(1.0, 0.5 - ny * 0.8))
-                er = 244 + 11 * hi
-                eg = 58 + 52 * hi
-                eb = 90 + 30 * hi
-                r = r * (1.0 - in_exc) + er * in_exc
-                g = g * (1.0 - in_exc) + eg * in_exc
-                b = b * (1.0 - in_exc) + eb * in_exc
+            # Dolne ostrze: lekko przygaszone srebro (#A1A1AA) dla głębi
+            sd_bot = sd_polygon(nx, ny, bot_blade)
+            in_bot = 1.0 - smoothstep(-aa, aa, sd_bot)
+            if in_bot > 0.0:
+                r = r * (1.0 - in_bot) + 185.0 * in_bot
+                g = g * (1.0 - in_bot) + 185.0 * in_bot
+                b = b * (1.0 - in_bot) + 195.0 * in_bot
 
             buf[idx] = int(max(0, min(255, round(r))))
             buf[idx + 1] = int(max(0, min(255, round(g))))
@@ -190,7 +167,7 @@ def main() -> None:
     (out_dir / "icon.png").write_bytes(png_cache[256])
     (out_dir / "icon.ico").write_bytes(build_ico([(sz, png_cache[sz]) for sz in (16, 32, 48, 64, 256)]))
     (out_dir / "icon.icns").write_bytes(build_icns(png_cache[256]))
-    print("Ikony Hextech wygenerowane pomyślnie.")
+    print("Wygenerowano minimalistyczne ikony Sleek Black.")
 
 
 if __name__ == "__main__":

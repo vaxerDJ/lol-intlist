@@ -1,0 +1,921 @@
+import React, { useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Crosshair,
+  Crown,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+  UserCheck,
+} from "lucide-react";
+import {
+  AccountKind,
+  LcuSnapshot,
+  SquadData,
+  SquadMember,
+  TrackedPlayer,
+} from "../types";
+import {
+  getChampionIconUrl,
+  getChampionName,
+  getMemberAvatarUrl,
+  getMemberBannerUrl,
+  getSkinSplashUrl,
+  ROLE_LABELS,
+  TAG_META,
+} from "../lib/champions";
+import {
+  formatLpTotal,
+  formatRank,
+  formatRankShort,
+  formatSignedLp,
+  isApex,
+  profileIconUrl,
+  queueLabel,
+  tierStyle,
+  timeAgo,
+  winrate,
+} from "../lib/ranks";
+import {
+  computeAccountAnalytics,
+  computeDuoSynergy,
+  hashPin,
+  UpdateMemberProfileInput,
+} from "../lib/squadService";
+import { RankCrest } from "./RankCrest";
+import { RoleIcon } from "./RoleIcon";
+import { HeroLpChart } from "./HeroLpChart";
+import { ProfileCustomizerModal } from "./ProfileCustomizerModal";
+
+interface MemberProfileViewProps {
+  member: SquadMember;
+  squad: SquadData;
+  intListPlayers: TrackedPlayer[];
+  isActiveMe: boolean;
+  lcu: LcuSnapshot;
+  onBack: () => void;
+  onSelectMemberById: (memberId: string) => void;
+  onSetAsMe: (member: SquadMember) => void;
+  onAddAccount: (input: {
+    memberId: string;
+    gameName: string;
+    tagLine: string;
+    region: string;
+    accountKind: AccountKind;
+  }) => Promise<void>;
+  onRemoveAccount: (accountId: string) => Promise<void>;
+  onUpdateProfile: (input: UpdateMemberProfileInput) => Promise<void>;
+  isSnipingMember?: boolean;
+  onToggleSnipe?: (member: SquadMember) => void;
+}
+
+export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
+  member,
+  squad,
+  intListPlayers,
+  isActiveMe,
+  lcu,
+  onBack,
+  onSelectMemberById,
+  onSetAsMe,
+  onAddAccount,
+  onRemoveAccount,
+  onUpdateProfile,
+  isSnipingMember,
+  onToggleSnipe,
+}) => {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [riotIdText, setRiotIdText] = useState("");
+  const [accountKind, setAccountKind] = useState<AccountKind>("SMURF");
+  const [region, setRegion] = useState(lcu.region || "EUNE");
+  const [pinInput, setPinInput] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const memberAccounts = useMemo(
+    () =>
+      squad.accounts
+        .filter((a) => a.member_id === member.id)
+        .sort((a, b) => b.solo_lp_total - a.solo_lp_total),
+    [squad.accounts, member.id]
+  );
+
+  const enrichedAccounts = useMemo(
+    () =>
+      memberAccounts.map((acc) => ({
+        account: acc,
+        stats: computeAccountAnalytics(acc, squad.snapshots, squad.entries),
+      })),
+    [memberAccounts, squad.snapshots, squad.entries]
+  );
+
+  const bestAccount = enrichedAccounts[0] ?? null;
+  const bestStyle = bestAccount
+    ? tierStyle(bestAccount.account.solo_tier)
+    : tierStyle("UNRANKED");
+
+  const globalBestAccountId = useMemo(() => {
+    const sorted = [...squad.accounts].sort(
+      (a, b) => b.solo_lp_total - a.solo_lp_total
+    );
+    return sorted[0]?.solo_lp_total >= 0 ? sorted[0].id : null;
+  }, [squad.accounts]);
+
+  const totalGames = memberAccounts.reduce(
+    (s, a) => s + a.solo_wins + a.solo_losses,
+    0
+  );
+  const totalWins = memberAccounts.reduce((s, a) => s + a.solo_wins, 0);
+  const totalLosses = memberAccounts.reduce((s, a) => s + a.solo_losses, 0);
+  const combinedWr = winrate(totalWins, totalLosses);
+  const combinedDailyLp = enrichedAccounts.reduce(
+    (s, x) => s + x.stats.dailyDeltaLp,
+    0
+  );
+
+  const notesAuthored = useMemo(() => {
+    const nickLower = member.nickname.toLowerCase();
+    return intListPlayers.flatMap((p) =>
+      p.notes
+        .filter((n) => n.added_by.toLowerCase() === nickLower)
+        .map((n) => ({ player: p, note: n }))
+    );
+  }, [intListPlayers, member.nickname]);
+
+  const badges = useMemo(() => {
+    const list: Array<{ label: string; style: string; isKing?: boolean }> = [];
+    if (
+      bestAccount &&
+      globalBestAccountId &&
+      bestAccount.account.id === globalBestAccountId
+    ) {
+      list.push({
+        label: "#1 Lider Rankingu",
+        style: bestStyle.badge,
+        isKing: true,
+      });
+    }
+    if (
+      memberAccounts.some((a) => {
+        const g = a.solo_wins + a.solo_losses;
+        return g >= 15 && (a.solo_wins / g) * 100 >= 60;
+      })
+    ) {
+      list.push({
+        label: "Smurf 60%+ WR",
+        style: "bg-emerald-500/12 text-emerald-300 border-emerald-400/25",
+      });
+    }
+    if (enrichedAccounts.some((x) => x.stats.streak >= 3)) {
+      list.push({
+        label: "Seria zwycięstw",
+        style: "bg-sky-500/12 text-sky-300 border-sky-400/25",
+      });
+    }
+    if (totalGames >= 150) {
+      list.push({
+        label: "150+ gier",
+        style: "bg-white/[0.05] text-zinc-300 border-white/[0.09]",
+      });
+    }
+    if (notesAuthored.length >= 2) {
+      list.push({
+        label: `Zgłoszenia (${notesAuthored.length})`,
+        style: "bg-rose-500/12 text-rose-300 border-rose-400/25",
+      });
+    }
+    return list;
+  }, [
+    bestAccount,
+    bestStyle.badge,
+    globalBestAccountId,
+    memberAccounts,
+    enrichedAccounts,
+    totalGames,
+    notesAuthored.length,
+  ]);
+
+  const recentMatches = useMemo(() => {
+    const puuidToAcc = new Map(
+      memberAccounts
+        .filter((a) => a.puuid)
+        .map((a) => [a.puuid as string, a])
+    );
+    return squad.entries
+      .filter((e) => puuidToAcc.has(e.puuid))
+      .sort(
+        (a, b) =>
+          new Date(b.played_at).getTime() - new Date(a.played_at).getTime()
+      )
+      .slice(0, 10)
+      .map((entry) => ({
+        entry,
+        account: puuidToAcc.get(entry.puuid)!,
+      }));
+  }, [memberAccounts, squad.entries]);
+
+  const myDuos = useMemo(() => {
+    return computeDuoSynergy(squad)
+      .filter((p) => p.memberA.id === member.id || p.memberB.id === member.id)
+      .map((p) => ({
+        partner: p.memberA.id === member.id ? p.memberB : p.memberA,
+        games: p.games,
+        wins: p.wins,
+        losses: p.losses,
+        winrate: p.winrate,
+        kda: p.combinedKda,
+      }));
+  }, [squad, member.id]);
+
+  const handleCopy = (id: string, value: string) => {
+    void navigator.clipboard.writeText(value);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  const verifyPin = (): boolean => {
+    if (!member.pin_hash) return true;
+    if (hashPin(pinInput) === member.pin_hash) return true;
+    setFeedback("Nieprawidłowy PIN zabezpieczający tego profilu.");
+    return false;
+  };
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifyPin()) return;
+    const trimmed = riotIdText.trim();
+    const idx = trimmed.lastIndexOf("#");
+    if (idx <= 0 || idx === trimmed.length - 1) {
+      setFeedback("Podaj pełny format Nick#TAG (np. SmurfKonto#EUNE).");
+      return;
+    }
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      await onAddAccount({
+        memberId: member.id,
+        gameName: trimmed.slice(0, idx).trim(),
+        tagLine: trimmed.slice(idx + 1).trim().toUpperCase(),
+        region,
+        accountKind,
+      });
+      setRiotIdText("");
+      setShowAddForm(false);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Błąd dodawania konta.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Nawigacja górna */}
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onBack}
+          className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+          <span>Wróć</span>
+        </button>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {onToggleSnipe && (
+            <button
+              onClick={() => onToggleSnipe(member)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-all duration-150 ease-out ${
+                isSnipingMember
+                  ? "bg-indigo-500/15 border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/25"
+                  : "btn-secondary-sleek"
+              }`}
+              title="Automatycznie wrzuć Cię do kolejki, gdy ta osoba kliknie Znajdź Mecz w LoL"
+            >
+              <Crosshair className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>{isSnipingMember ? "Snajp aktywny" : "Snajpuj w Q"}</span>
+            </button>
+          )}
+
+          <button
+            onClick={() => setCustomizerOpen(true)}
+            className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-300" strokeWidth={1.5} />
+            <span>Banner i awatar</span>
+          </button>
+
+          <button
+            onClick={() => onSetAsMe(member)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-all duration-150 ease-out ${
+              isActiveMe
+                ? "bg-white/[0.07] border-white/15 text-zinc-100"
+                : "btn-secondary-sleek"
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>{isActiveMe ? "Twój profil" : "Ustaw jako mój"}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setAccountKind(memberAccounts.length === 0 ? "MAIN" : "SMURF");
+              setShowAddForm(!showAddForm);
+            }}
+            className="btn-primary-sleek px-3.5 py-1.5 font-medium text-xs inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span>Podepnij konto</span>
+          </button>
+        </div>
+      </div>
+
+      {/* HERO BANNER z pełnym splash artem wybranej postaci/skina i awatarem profilu */}
+      <div
+        style={{
+          backgroundImage: `radial-gradient(100% 120% at 95% 0%, ${bestStyle.ambientHex} 0%, rgba(17,17,20,0) 65%)`,
+        }}
+        className="surface-card relative overflow-hidden"
+      >
+        <img
+          key={getMemberBannerUrl(member)}
+          src={getMemberBannerUrl(member)}
+          alt=""
+          onError={(e) => {
+            const img = e.currentTarget as HTMLImageElement;
+            const fallback = getSkinSplashUrl(
+              member.banner_champion_id || 157,
+              (member.banner_champion_id || 157) * 1000
+            );
+            if (img.src !== fallback) {
+              img.src = fallback;
+            } else {
+              img.style.display = "none";
+            }
+          }}
+          className="absolute right-0 top-0 w-3/4 h-full object-cover object-[center_20%] opacity-[0.34] pointer-events-none [mask-image:linear-gradient(to_left,black_28%,transparent_98%)]"
+        />
+
+        <div className="relative p-6 space-y-5">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setCustomizerOpen(true)}
+                title="Kliknij, aby zmienić awatar lub banner skina"
+                className="group relative shrink-0 rounded-xl focus:outline-none"
+              >
+                <img
+                  src={getMemberAvatarUrl(member, memberAccounts)}
+                  alt=""
+                  className="w-16 h-16 rounded-xl ring-1 ring-white/20 object-cover bg-zinc-900 group-hover:ring-indigo-400/60 transition"
+                />
+                <span className="absolute inset-0 rounded-xl bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-medium text-white transition">
+                  Edytuj
+                </span>
+              </button>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
+                    {member.nickname}
+                  </h1>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/45 backdrop-blur-sm border border-white/[0.1] text-xs font-medium text-zinc-200">
+                    <RoleIcon role={member.role_main} className="w-3 h-3 text-zinc-300" />
+                    {ROLE_LABELS[member.role_main] || member.role_main}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomizerOpen(true)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/45 hover:bg-[#18181C] backdrop-blur-sm border border-white/[0.08] text-[11px] text-zinc-300 transition"
+                  >
+                    <Sparkles className="w-2.5 h-2.5 text-indigo-300" strokeWidth={1.5} />
+                    <span>
+                      {member.banner_skin_name ||
+                        getChampionName(
+                          member.banner_champion_id || member.avatar_champion_id
+                        )}
+                    </span>
+                  </button>
+                </div>
+
+                {badges.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {badges.map((b) => (
+                      <span
+                        key={b.label}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${b.style}`}
+                      >
+                        {b.isKing && <Crown className="w-3 h-3" strokeWidth={1.5} />}
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {bestAccount && (
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <div className="text-[11px] text-zinc-500">Najwyższa ranga</div>
+                  <div className={`text-base font-semibold font-num ${bestStyle.text}`}>
+                    {formatRank(
+                      bestAccount.account.solo_tier,
+                      bestAccount.account.solo_division,
+                      bestAccount.account.solo_lp
+                    )}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 font-mono-code">
+                    {bestAccount.account.game_name}#{bestAccount.account.tag_line}
+                  </div>
+                </div>
+                <RankCrest tier={bestAccount.account.solo_tier} size="lg" />
+              </div>
+            )}
+          </div>
+
+          {/* Statystyki zbiorcze oddzielone cienką linią (zero card-in-card) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/[0.06]">
+            <div>
+              <div className="text-[11px] text-zinc-500">Podłączone konta</div>
+              <div className="text-sm font-semibold text-zinc-100 mt-0.5 font-num">
+                {memberAccounts.length}{" "}
+                <span className="text-xs font-normal text-zinc-500 font-sans">
+                  ({memberAccounts.filter((a) => a.account_kind === "SMURF").length} smurf)
+                </span>
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-zinc-500">Łączny Winrate</div>
+              <div className="text-sm font-semibold text-zinc-100 mt-0.5 font-num">
+                {combinedWr !== null ? `${combinedWr}%` : "—"}{" "}
+                <span className="text-xs font-normal text-zinc-500">
+                  ({totalWins}W {totalLosses}L)
+                </span>
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-zinc-500">Bilans dzisiaj</div>
+              <div
+                className={`text-sm font-semibold font-num mt-0.5 ${
+                  combinedDailyLp > 0
+                    ? "text-emerald-400"
+                    : combinedDailyLp < 0
+                    ? "text-rose-400"
+                    : "text-zinc-500"
+                }`}
+              >
+                {formatSignedLp(combinedDailyLp)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-zinc-500">Najczęstsze Duo</div>
+              <div className="text-sm font-semibold text-zinc-100 mt-0.5 truncate">
+                {myDuos[0] ? (
+                  <button
+                    onClick={() => onSelectMemberById(myDuos[0].partner.id)}
+                    className="hover:text-indigo-300 transition-colors duration-150"
+                  >
+                    {myDuos[0].partner.nickname}{" "}
+                    <span className="font-num text-xs text-zinc-400">
+                      ({myDuos[0].winrate}%)
+                    </span>
+                  </button>
+                ) : (
+                  <span className="text-zinc-500 font-normal text-xs">Brak</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Formularz podpinania konta */}
+      {showAddForm && (
+        <form
+          onSubmit={handleAddSubmit}
+          className="surface-card p-4 space-y-3"
+        >
+          <div className="text-xs font-medium text-zinc-200">
+            Podepnij konto League of Legends do profilu {member.nickname}
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={riotIdText}
+              onChange={(e) => setRiotIdText(e.target.value)}
+              placeholder="NickGracza#EUNE"
+              className="flex-1 px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 focus:outline-none text-xs text-zinc-100 font-mono-code"
+              autoFocus
+            />
+            <select
+              value={accountKind}
+              onChange={(e) => setAccountKind(e.target.value as AccountKind)}
+              className="px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] text-xs text-zinc-200 focus:outline-none"
+            >
+              <option value="MAIN">MAIN (Główne)</option>
+              <option value="SMURF">SMURF</option>
+              <option value="ALT">ALT</option>
+            </select>
+            <select
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              className="px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] text-xs text-zinc-200 focus:outline-none"
+            >
+              <option value="EUNE">EUNE</option>
+              <option value="EUW">EUW</option>
+            </select>
+            {member.pin_hash && (
+              <input
+                type="password"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="PIN..."
+                className="w-28 px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] text-xs text-zinc-100 font-mono-code focus:outline-none"
+              />
+            )}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-primary-sleek px-4 py-2 font-medium text-xs inline-flex items-center justify-center gap-1.5 shrink-0"
+            >
+              {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Dodaj</span>
+            </button>
+          </div>
+          {feedback && <p className="text-xs text-rose-400">{feedback}</p>}
+        </form>
+      )}
+
+      {/* PODŁĄCZONE KONTA — czysty układ bez wewnętrznych zagnieżdżonych ramek, paski LP w kolorze rangi! */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          Podłączone konta ({enrichedAccounts.length})
+        </h2>
+
+        {enrichedAccounts.length === 0 ? (
+          <div className="surface-card p-8 text-center text-xs text-zinc-500">
+            Brak podpiętych kont. Kliknij „Podepnij konto” powyżej.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {enrichedAccounts.map(({ account, stats }) => {
+              const st = tierStyle(account.solo_tier);
+              const wr = winrate(account.solo_wins, account.solo_losses);
+              const fullId = `${account.game_name}#${account.tag_line}`;
+              const progressPct =
+                account.solo_tier === "UNRANKED"
+                  ? 0
+                  : isApex(account.solo_tier)
+                  ? 100
+                  : Math.min(100, Math.max(3, account.solo_lp));
+
+              return (
+                <div
+                  key={account.id}
+                  className="surface-card-interactive p-4 flex flex-col justify-between gap-4"
+                >
+                  {/* Górny wiersz konta */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative shrink-0">
+                        <img
+                          src={profileIconUrl(account.profile_icon_id)}
+                          alt=""
+                          className={`w-10 h-10 rounded-lg border ${st.ring} bg-zinc-900`}
+                        />
+                        {account.live_status === "IN_GAME" && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#111114] absolute -bottom-0.5 -right-0.5" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-medium text-[13px] text-zinc-100 font-mono-code truncate">
+                            {fullId}
+                          </span>
+                          <button
+                            onClick={() => handleCopy(account.id, fullId)}
+                            className="p-1 rounded text-zinc-500 hover:text-zinc-200 transition-colors duration-150"
+                            title="Kopiuj Riot ID"
+                          >
+                            {copiedId === account.id ? (
+                              <Check className="w-3 h-3 text-emerald-400" strokeWidth={1.5} />
+                            ) : (
+                              <Copy className="w-3 h-3" strokeWidth={1.5} />
+                            )}
+                          </button>
+                          <span className="px-1.5 py-0.2 rounded bg-white/[0.05] border border-white/[0.07] text-[10px] font-mono-code text-zinc-400">
+                            {account.account_kind}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-zinc-500 mt-0.5 font-num">
+                          {account.region}
+                          {account.summoner_level > 0 &&
+                            ` · Lvl ${account.summoner_level}`}{" "}
+                          · {timeAgo(account.last_synced_at)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        if (verifyPin()) {
+                          void onRemoveAccount(account.id);
+                        }
+                      }}
+                      className="p-1.5 rounded-lg text-zinc-600 hover:text-rose-400 hover:bg-white/[0.04] transition-colors duration-150"
+                      title="Odepnij konto"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    </button>
+                  </div>
+
+                  {/* Sekcja rangi i paska LP — bez ramki w ramce, oddzielona hairline separatorem */}
+                  <div className="pt-3 border-t border-white/[0.06] space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <RankCrest tier={account.solo_tier} size="md" />
+                        <div>
+                          <div className={`text-sm font-semibold ${st.text}`}>
+                            {formatRankShort(
+                              account.solo_tier,
+                              account.solo_division
+                            )}
+                          </div>
+                          {account.peak_lp_total > account.solo_lp_total && (
+                            <div className="text-[10px] text-zinc-500 font-num">
+                              Peak: {formatLpTotal(account.peak_lp_total)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-right font-num">
+                        <div className="text-sm font-semibold text-zinc-100">
+                          {account.solo_tier === "UNRANKED"
+                            ? "—"
+                            : `${account.solo_lp} LP`}
+                        </div>
+                        <div
+                          className={`text-[11px] ${
+                            stats.dailyDeltaLp > 0
+                              ? "text-emerald-400"
+                              : stats.dailyDeltaLp < 0
+                              ? "text-rose-400"
+                              : "text-zinc-500"
+                          }`}
+                        >
+                          Dziś {formatSignedLp(stats.dailyDeltaLp)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Pasek postępu LP w kolorze rangi! */}
+                    {account.solo_tier !== "UNRANKED" && (
+                      <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${st.bar} transition-all duration-300`}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-zinc-400 font-num pt-0.5">
+                      <span>
+                        <span className="text-zinc-500 font-sans mr-1">WR</span>
+                        <strong className="text-zinc-200 font-semibold">
+                          {wr !== null ? `${wr}%` : "—"}
+                        </strong>{" "}
+                        <span className="text-zinc-500 text-[11px]">
+                          ({account.solo_wins}W {account.solo_losses}L)
+                        </span>
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        {stats.topChamps.length > 0 && (
+                          <div className="flex items-center -space-x-1">
+                            {stats.topChamps.map((c) => (
+                              <img
+                                key={c.championId}
+                                src={getChampionIconUrl(c.championId)}
+                                alt=""
+                                className="w-5 h-5 rounded-full ring-1 ring-[#111114]"
+                                title={getChampionName(c.championId)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        {stats.avgWinLp !== null && stats.avgLossLp !== null && (
+                          <span className="text-[11px]">
+                            <span className="text-emerald-400">
+                              +{stats.avgWinLp}
+                            </span>
+                            <span className="text-zinc-600">/</span>
+                            <span className="text-rose-400">
+                              -{stats.avgLossLp}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Wykres LP wszystkich podłączonych kont tego gracza */}
+      {memberAccounts.length > 0 && (
+        <HeroLpChart squad={squad} filterMemberId={member.id} />
+      )}
+
+      {/* Ostatnie mecze + Wspólne Duo (bez wewnętrznych ramek card-in-card!) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div className="lg:col-span-2 surface-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-zinc-200">
+              Ostatnie mecze
+            </h3>
+            <span className="text-[11px] font-num text-zinc-500">
+              {recentMatches.length}
+            </span>
+          </div>
+
+          {recentMatches.length === 0 ? (
+            <p className="text-xs text-zinc-500 p-6 text-center">
+              Brak zsynchronizowanych meczów.
+            </p>
+          ) : (
+            <div className="divide-y divide-white/[0.05]">
+              {recentMatches.map(({ entry, account }) => {
+                const kdaRatio = (
+                  (entry.kills + entry.assists) /
+                  Math.max(1, entry.deaths)
+                ).toFixed(2);
+
+                return (
+                  <div
+                    key={`${entry.game_id}-${entry.puuid}`}
+                    className="relative px-4 py-3 hover:bg-[#18181C] flex items-center justify-between gap-3 text-xs transition-colors duration-150 ease-out"
+                  >
+                    <span
+                      className={`absolute left-0 top-2 bottom-2 w-[2px] rounded-r ${
+                        entry.win ? "bg-emerald-400" : "bg-rose-400"
+                      }`}
+                    />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={getChampionIconUrl(entry.champion_id)}
+                        alt=""
+                        className="w-8 h-8 rounded-lg ring-1 ring-white/10 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-medium ${
+                              entry.win ? "text-emerald-400" : "text-rose-400"
+                            }`}
+                          >
+                            {entry.win ? "Zwycięstwo" : "Porażka"}
+                          </span>
+                          <span className="text-zinc-200 font-medium">
+                            {getChampionName(entry.champion_id)}
+                          </span>
+                          <span className="text-zinc-500 hidden sm:inline">
+                            · {queueLabel(entry.queue_id)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-zinc-500 font-mono-code truncate">
+                          {account.game_name}#{account.tag_line} ·{" "}
+                          {timeAgo(entry.played_at)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right font-num shrink-0">
+                      <div className="font-semibold text-zinc-100">
+                        {entry.kills} /{" "}
+                        <span className="text-rose-400">{entry.deaths}</span> /{" "}
+                        {entry.assists}
+                      </div>
+                      <div className="text-[11px] text-zinc-500">
+                        {kdaRatio} KDA · {entry.cs} CS
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Prawa kolumna: Duo + Zgłoszeni */}
+        <div className="space-y-4">
+          <div className="surface-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.07]">
+              <h3 className="text-xs font-semibold text-zinc-200">
+                Wspólne Duo z ekipą
+              </h3>
+            </div>
+            {myDuos.length === 0 ? (
+              <p className="text-xs text-zinc-500 p-4">Brak wspólnych gier.</p>
+            ) : (
+              <div className="divide-y divide-white/[0.05]">
+                {myDuos.map((d) => (
+                  <button
+                    key={d.partner.id}
+                    onClick={() => onSelectMemberById(d.partner.id)}
+                    className="w-full px-4 py-2.5 hover:bg-[#18181C] flex items-center justify-between text-xs transition-colors duration-150 ease-out"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={getMemberAvatarUrl(d.partner)}
+                        alt=""
+                        className="w-7 h-7 rounded-full ring-1 ring-white/10 object-cover"
+                      />
+                      <div className="text-left">
+                        <div className="font-medium text-zinc-100">
+                          {d.partner.nickname}
+                        </div>
+                        <div className="text-[11px] text-zinc-500 font-num">
+                          {d.wins}W {d.losses}L
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`font-num font-semibold ${
+                        d.winrate >= 55
+                          ? "text-emerald-400"
+                          : d.winrate <= 45
+                          ? "text-rose-400"
+                          : "text-zinc-200"
+                      }`}
+                    >
+                      {d.winrate}%
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="surface-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-zinc-200">
+                Zgłoszeni na Int listę
+              </h3>
+              <span className="text-[11px] font-num text-zinc-500">
+                {notesAuthored.length}
+              </span>
+            </div>
+            {notesAuthored.length === 0 ? (
+              <p className="text-xs text-zinc-500 p-4">Brak zgłoszeń.</p>
+            ) : (
+              <div className="divide-y divide-white/[0.05]">
+                {notesAuthored.slice(0, 4).map(({ player, note }) => (
+                  <div
+                    key={note.id}
+                    className="px-4 py-2.5 space-y-1 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-code text-zinc-200 truncate">
+                        {player.game_name}#{player.tag_line}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded border text-[10px] font-mono-code font-medium ${
+                          TAG_META[note.tag].badgeClass
+                        }`}
+                      >
+                        {note.tag}
+                      </span>
+                    </div>
+                    <p className="text-zinc-500 line-clamp-2 text-[11px]">
+                      {note.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <ProfileCustomizerModal
+        isOpen={customizerOpen}
+        member={member}
+        memberAccounts={memberAccounts}
+        bestTier={bestAccount?.account.solo_tier || "UNRANKED"}
+        onClose={() => setCustomizerOpen(false)}
+        onSave={onUpdateProfile}
+      />
+    </div>
+  );
+};

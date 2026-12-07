@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { CheckCircle2, FileUp, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { NoteTag, SeverityLevel } from "../types";
 import { TAG_META } from "../lib/champions";
 import { lookupRiotId } from "../lib/tauriBridge";
@@ -47,15 +47,12 @@ function parseRawList(raw: string, fallbackTag: string): ParsedLine[] {
   const out: ParsedLine[] = [];
 
   for (const line of lines) {
-    // Obsługa formatów:
-    // 1) Nick#TAG - powód
-    // 2) Nick#TAG | DODGE | powód
-    // 3) Nick#TAG: powód
-    // 4) Sam Nick#TAG (lub stary nick bez #TAG -> dopisze domyślny region)
     let left = line;
-    let right = "Zaimportowano z ręcznej listy ekipy";
+    let right = "Zaimportowano z ręcznej listy";
 
-    const sepMatch = line.match(/^([^|\-:]+?#[A-Za-z0-9]{2,6})\s*(?:\||-|–|:)\s*(.+)$/);
+    const sepMatch = line.match(
+      /^([^|\-:]+?#[A-Za-z0-9]{2,6})\s*(?:\||-|–|:)\s*(.+)$/
+    );
     if (sepMatch) {
       left = sepMatch[1].trim();
       right = sepMatch[2].trim();
@@ -77,7 +74,6 @@ function parseRawList(raw: string, fallbackTag: string): ParsedLine[] {
 
     if (!gameName) continue;
 
-    // Sprawdź czy w prawej części podano jawny tag np. "AFK | wyszedł w 5 min"
     let detectedTag = detectTagFromText(right);
     const explicitParts = right.split("|").map((s) => s.trim());
     if (explicitParts.length >= 2) {
@@ -93,7 +89,7 @@ function parseRawList(raw: string, fallbackTag: string): ParsedLine[] {
       tagLine,
       tag: detectedTag,
       severity: TAG_META[detectedTag].defaultSeverity,
-      reason: right || "Zaimportowano z ręcznej listy ekipy",
+      reason: right || "Zaimportowano z ręcznej listy",
     });
   }
 
@@ -111,7 +107,9 @@ export const BulkImportView: React.FC<BulkImportViewProps> = ({
   const [fallbackTag, setFallbackTag] = useState(defaultRegion || "EUNE");
   const [author, setAuthor] = useState(defaultAuthor || "Ekipa");
   const [importing, setImporting] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(
+    null
+  );
   const [completedCount, setCompletedCount] = useState<number | null>(null);
 
   const preview = useMemo(
@@ -144,11 +142,11 @@ export const BulkImportView: React.FC<BulkImportViewProps> = ({
           severity: item.severity,
           reason: item.reason,
           addedBy: author.trim() || "Ekipa",
-          skipDiscord: true, // Nie spamuj Discorda przy imporcie 100 starych nicków!
+          skipDiscord: true,
         });
         success++;
       } catch {
-        // Kontynuuj pozostałe rekordy
+        // Kontynuuj
       }
       setProgress({ done: i + 1, total: preview.length });
     }
@@ -160,133 +158,121 @@ export const BulkImportView: React.FC<BulkImportViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl p-5 bg-[#0E1526] border border-slate-800 space-y-4">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <FileUp className="w-5 h-5 text-amber-400" />
-              Hurtowy import Waszej dotychczasowej listy
-            </h2>
-            <p className="mt-1 text-xs text-slate-400 leading-relaxed max-w-2xl">
-              Wklej Waszą obecną listę z Notatnika / Discorda / Arkusza (jedna osoba na linię).
-              Jeśli odpalisz import na Windowsie przy włączonym kliencie LoL, aplikacja automatycznie dociągnie też{" "}
-              <span className="text-amber-300 font-mono-code">PUUID</span> dla każdego konta. Jeśli zrobisz to teraz na sucho — wpisy zapiszą się po{" "}
-              <span className="text-slate-200 font-mono-code">Nick#TAG</span>, a stałe PUUID przypnie się samo przy pierwszym spotkaniu gracza!
-            </p>
-          </div>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight text-white">
+            Import z tekstu
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Wklej dotychczasową listę graczy (jedna osoba w wierszu).
+          </p>
         </div>
+        <button
+          onClick={onDone}
+          className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+          <span>Powrót</span>
+        </button>
+      </div>
 
+      <div className="surface-card p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-              Domyślny TAG (gdy w linii brakuje #TAG)
+            <label className="block text-[11px] text-zinc-500 mb-1">
+              Domyślny TAG (jeśli brakuje #TAG)
             </label>
             <input
               type="text"
               value={fallbackTag}
               onChange={(e) => setFallbackTag(e.target.value.toUpperCase())}
               placeholder="EUNE"
-              className="w-full px-3 py-2 rounded-lg bg-[#070A12] border border-slate-700 text-xs text-white font-mono-code"
+              className="w-full px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 text-xs text-white font-num focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-              Podpis autora importu
+            <label className="block text-[11px] text-zinc-500 mb-1">
+              Autor wpisów
             </label>
             <input
               type="text"
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
-              placeholder="np. Archiwum Ekipy"
-              className="w-full px-3 py-2 rounded-lg bg-[#070A12] border border-slate-700 text-xs text-white"
+              placeholder="Ekipa"
+              className="w-full px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 text-xs text-white focus:outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            Wklej wiersze (np. „YasuoGod#EUNE - 0/12 sprint midem”)
+          <label className="block text-[11px] text-zinc-500 mb-1.5">
+            Lista (np. „Nick#EUNE - powód”)
           </label>
           <textarea
             rows={7}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
-            placeholder={`YasuoGod#EUNE - dodge, robi 0/12 jak nie dostanie ganka\nDiscoNunu#EUNE | TROLL | bierze ghost cleanse w lobby\nRageQuitADC#EUW - afk na fontannie od 6 minuty`}
-            className="w-full p-3.5 rounded-xl bg-[#070A12] border border-slate-700 focus:border-amber-400 focus:outline-none text-xs text-slate-100 font-mono-code leading-relaxed"
+            placeholder={`YasuoGod#EUNE - dodge, robi 0/12 jak nie dostanie ganka\nDiscoNunu#EUNE | TROLL | ghost cleanse w lobby`}
+            className="w-full p-3.5 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 focus:outline-none text-xs text-zinc-100 font-num leading-relaxed"
           />
         </div>
 
-        {/* Podgląd rozpoznanych wierszy */}
         {preview.length > 0 && (
-          <div className="rounded-xl bg-[#080C16] border border-slate-800 p-3 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-amber-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                Rozpoznano {preview.length} graczy do zaimportowania:
-              </span>
-            </div>
-            <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-              {preview.slice(0, 25).map((item, idx) => (
+          <div className="pt-3 border-t border-white/[0.06] space-y-2">
+            <span className="text-xs font-medium text-zinc-300">
+              Rozpoznano <span className="font-num">{preview.length}</span> wierszy:
+            </span>
+            <div className="max-h-36 overflow-y-auto divide-y divide-white/[0.05] pr-1">
+              {preview.slice(0, 20).map((item, idx) => (
                 <div
                   key={idx}
-                  className="text-xs flex items-center gap-2 py-1 border-b border-slate-800/60 last:border-0"
+                  className="text-xs flex items-center gap-2 py-1.5"
                 >
                   <span
-                    className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${
+                    className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold font-num ${
                       TAG_META[item.tag].badgeClass
                     }`}
                   >
                     {item.tag}
                   </span>
-                  <span className="font-mono-code font-bold text-white">
-                    {item.gameName}#{item.tagLine}
+                  <span className="font-num text-zinc-100">
+                    {item.gameName}
+                    <span className="text-zinc-500">#{item.tagLine}</span>
                   </span>
-                  <span className="text-slate-400 truncate">— {item.reason}</span>
+                  <span className="text-zinc-500 truncate">— {item.reason}</span>
                 </div>
               ))}
-              {preview.length > 25 && (
-                <p className="text-xs text-slate-500 pt-1">
-                  ...oraz {preview.length - 25} kolejnych wierszy.
-                </p>
-              )}
             </div>
           </div>
         )}
 
         {completedCount !== null && (
-          <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 flex items-center justify-between text-xs text-emerald-200">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>
-                Zaimportowano pomyślnie <strong>{completedCount}</strong> wpisów do bazy!
-              </span>
-            </div>
-            <button
-              onClick={onDone}
-              className="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 font-bold text-emerald-200"
-            >
-              Przejdź do Kartoteki →
+          <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between text-xs text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 font-num">
+              <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+              Zaimportowano {completedCount} wpisów.
+            </span>
+            <button onClick={onDone} className="underline font-medium">
+              Przejdź do listy
             </button>
           </div>
         )}
 
         <div className="flex items-center justify-end gap-3">
           {progress && importing && (
-            <span className="text-xs text-amber-300 font-mono-code">
-              Importowanie {progress.done} / {progress.total}...
+            <span className="text-xs text-zinc-400 font-num">
+              {progress.done} / {progress.total}
             </span>
           )}
           <button
             onClick={() => void handleRunImport()}
             disabled={importing || preview.length === 0}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center gap-2 shadow-hextech disabled:opacity-40 transition"
+            className="btn-primary-sleek px-4 py-2 font-medium text-xs flex items-center gap-1.5 disabled:opacity-40"
           >
-            {importing ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <FileUp className="w-4 h-4" />
-            )}
-            <span>Importuj {preview.length > 0 ? `(${preview.length})` : ""}</span>
+            {importing && <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />}
+            <span className="font-num">
+              Importuj {preview.length > 0 ? `(${preview.length})` : ""}
+            </span>
           </button>
         </div>
       </div>

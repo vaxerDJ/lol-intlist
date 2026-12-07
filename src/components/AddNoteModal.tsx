@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Search, ShieldAlert, X } from "lucide-react";
+import { Check, Loader2, Search, X } from "lucide-react";
 import { NoteTag, SeverityLevel } from "../types";
 import { SEVERITY_META, TAG_META } from "../lib/champions";
 import { lookupRiotId } from "../lib/tauriBridge";
@@ -71,7 +71,9 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
 
   if (!isOpen) return null;
 
-  const parseRiotId = (raw: string): { gameName: string; tagLine: string } | null => {
+  const parseRiotId = (
+    raw: string
+  ): { gameName: string; tagLine: string } | null => {
     const trimmed = raw.trim();
     const hashIdx = trimmed.lastIndexOf("#");
     if (hashIdx <= 0 || hashIdx === trimmed.length - 1) return null;
@@ -84,7 +86,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
   const handleManualLookup = async () => {
     const parsed = parseRiotId(riotIdInput);
     if (!parsed) {
-      setLookupStatus("Podaj pełny format Nick#TAG (np. YasuoGod#EUNE)");
+      setLookupStatus("Podaj pełny format Nick#TAG (np. YasuoGod#EUNE).");
       return;
     }
     setResolvingPuuid(true);
@@ -95,10 +97,10 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
     if (res?.puuid) {
       setPuuid(res.puuid);
       setRiotIdInput(`${res.gameName}#${res.tagLine}`);
-      setLookupStatus("Pobrano stałe PUUID z klienta LoL!");
+      setLookupStatus("Pobrano PUUID z klienta LoL.");
     } else {
       setLookupStatus(
-        "Klient LoL niedostępny lub nie znaleziono gracza — zapiszemy po RiotID#TAG (PUUID dopnie się automatycznie przy pierwszym spotkaniu)."
+        "Zapiszemy po Riot ID — PUUID dopnie się automatycznie przy spotkaniu."
       );
     }
   };
@@ -114,15 +116,15 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
 
     const parsed = parseRiotId(riotIdInput);
     if (!parsed) {
-      setErrorMsg("Wpisz poprawny Riot ID z hashem, np. NickGracza#EUNE.");
+      setErrorMsg("Wpisz poprawny Riot ID z hashem, np. Nick#EUNE.");
       return;
     }
     if (!reason.trim()) {
-      setErrorMsg("Wpisz krótki powód (żeby ekipa wiedziała w Champ Selecie o co chodzi).");
+      setErrorMsg("Wpisz krótki powód.");
       return;
     }
     if (!author.trim()) {
-      setErrorMsg("Podaj swoją ksywkę (zapiszemy ją też w Ustawieniach).");
+      setErrorMsg("Podaj swoją ksywkę.");
       return;
     }
 
@@ -149,7 +151,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
       });
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Nie udało się zapisać wpisu.");
+      setErrorMsg(err instanceof Error ? err.message : "Błąd zapisu.");
     } finally {
       setSubmitting(false);
     }
@@ -157,38 +159,29 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-[#0D1322] border border-amber-500/35 shadow-hextech overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-transparent border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-5 h-5 text-amber-400" />
-            <h2 className="font-bold text-base text-slate-100">
-              Dodaj notatkę do wspólnej Int Listy
-            </h2>
-          </div>
+      <div className="w-full max-w-md rounded-xl bg-[#111114] border border-white/[0.10] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-white/[0.06] flex items-center justify-between">
+          <h2 className="font-semibold text-sm text-zinc-100">
+            Dodaj notatkę o graczu
+          </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="p-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition duration-150"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
 
         <form onSubmit={handleFormSubmit} className="p-5 space-y-4">
-          {/* Riot ID + PUUID status */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Gracz (RiotID#TAG)
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[11px] font-medium text-zinc-400">
+                Riot ID
               </label>
-              {puuid ? (
-                <span className="inline-flex items-center gap-1 text-xs text-emerald-400 font-mono-code">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  PUUID przypięte ({puuid.slice(0, 10)}…)
-                </span>
-              ) : (
-                <span className="text-xs text-slate-500">
-                  Fallback RiotID (lub kliknij lupę z włączonym LoL-em)
+              {puuid && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-num">
+                  <Check className="w-3 h-3" strokeWidth={1.5} />
+                  PUUID aktywne
                 </span>
               )}
             </div>
@@ -201,36 +194,35 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
                   setRiotIdInput(e.target.value);
                   if (!initialTarget) setPuuid(null);
                 }}
-                placeholder="np. YasuoGod#EUNE"
-                className="flex-1 px-3.5 py-2 rounded-lg bg-[#070A12] border border-slate-700 focus:border-amber-400 focus:outline-none text-sm text-white font-mono-code"
+                placeholder="NickGracza#EUNE"
+                className="flex-1 px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 focus:outline-none text-xs text-white font-num"
                 autoFocus={!initialTarget}
               />
               <button
                 type="button"
                 onClick={() => void handleManualLookup()}
                 disabled={resolvingPuuid}
-                className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-300 flex items-center gap-1.5 transition"
-                title="Pobierz niezmienne PUUID z lokalnego klienta LoL"
+                className="btn-secondary-sleek px-3 py-2 text-xs font-medium flex items-center gap-1.5"
+                title="Wyszukaj PUUID w kliencie LoL"
               >
                 {resolvingPuuid ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
                 ) : (
-                  <Search className="w-4 h-4" />
+                  <Search className="w-3.5 h-3.5" strokeWidth={1.5} />
                 )}
-                <span>PUUID</span>
+                <span className="font-num">PUUID</span>
               </button>
             </div>
             {lookupStatus && (
-              <p className="mt-1.5 text-xs text-amber-300/90">{lookupStatus}</p>
+              <p className="mt-1 text-[11px] text-zinc-500">{lookupStatus}</p>
             )}
           </div>
 
-          {/* Kategoria (Tag) */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-              Tag przewinienia
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">
+              Kategoria
             </label>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            <div className="grid grid-cols-6 gap-1.5">
               {ALL_TAGS.map((tag) => {
                 const active = selectedTag === tag;
                 return (
@@ -238,10 +230,10 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
                     key={tag}
                     type="button"
                     onClick={() => handleSelectTag(tag)}
-                    className={`py-1.5 px-2 rounded-lg border text-xs font-bold transition ${
+                    className={`py-1.5 px-1 rounded-lg border text-[11px] font-semibold font-num transition duration-150 ${
                       active
-                        ? `${TAG_META[tag].badgeClass} ring-2 ring-amber-400/50 scale-[1.02]`
-                        : "bg-slate-900/80 border-slate-800 text-slate-400 hover:border-slate-700"
+                        ? TAG_META[tag].badgeClass
+                        : "bg-[#09090B] border-white/[0.07] text-zinc-400 hover:bg-[#18181C] hover:text-zinc-200"
                     }`}
                   >
                     {tag}
@@ -249,15 +241,11 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
                 );
               })}
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              {TAG_META[selectedTag].description}
-            </p>
           </div>
 
-          {/* Poziom zagrożenia (Severity) */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-              Poziom alarmu w Champ Selecie
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">
+              Priorytet ostrzeżenia
             </label>
             <div className="grid grid-cols-3 gap-2">
               {([3, 2, 1] as SeverityLevel[]).map((lvl) => (
@@ -265,83 +253,76 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
                   key={lvl}
                   type="button"
                   onClick={() => setSeverity(lvl)}
-                  className={`py-2 px-2.5 rounded-lg border text-xs font-semibold transition text-center ${
+                  className={`py-1.5 px-2 rounded-lg border text-xs font-medium transition duration-150 ${
                     severity === lvl
-                      ? `${SEVERITY_META[lvl].colorClass} ring-1 ring-white/20`
-                      : "bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-700"
+                      ? SEVERITY_META[lvl].colorClass
+                      : "bg-[#09090B] border-white/[0.07] text-zinc-500 hover:bg-[#18181C] hover:text-zinc-300"
                   }`}
                 >
-                  {SEVERITY_META[lvl].shortLabel} (Poz. {lvl})
+                  {SEVERITY_META[lvl].shortLabel}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Powód */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-              Treść notatki (widoczna na ostrzeżeniu)
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+              Notatka
             </label>
             <textarea
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="np. 0/11 przed 15 min, strzelił focha o kraba i biegał za junglerem do końca gry..."
-              className="w-full px-3.5 py-2 rounded-lg bg-[#070A12] border border-slate-700 focus:border-amber-400 focus:outline-none text-sm text-slate-100 resize-none"
+              placeholder="Krótki powód ostrzeżenia..."
+              className="w-full px-3 py-2 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 focus:outline-none text-xs text-zinc-100 resize-none"
               autoFocus={Boolean(initialTarget)}
             />
           </div>
 
-          {/* Postać + Kto dodaje */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                Grana postać (opcjonalnie)
+              <label className="block text-[11px] text-zinc-500 mb-1">
+                Postać (opcjonalnie)
               </label>
               <input
                 type="text"
                 value={championPlayed}
                 onChange={(e) => setChampionPlayed(e.target.value)}
-                placeholder="np. Yasuo / Nunu"
-                className="w-full px-3 py-1.5 rounded-lg bg-[#070A12] border border-slate-700 focus:border-amber-400 focus:outline-none text-xs text-slate-200"
+                placeholder="np. Yasuo"
+                className="w-full px-3 py-1.5 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 text-xs text-zinc-200 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                Kto dodaje (Twoja ksywka)
+              <label className="block text-[11px] text-zinc-500 mb-1">
+                Twój podpis
               </label>
               <input
                 type="text"
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 placeholder="np. Vaxer"
-                className="w-full px-3 py-1.5 rounded-lg bg-[#070A12] border border-slate-700 focus:border-amber-400 focus:outline-none text-xs text-slate-200"
+                className="w-full px-3 py-1.5 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 text-xs text-zinc-200 focus:outline-none"
               />
             </div>
           </div>
 
-          {errorMsg && (
-            <div className="px-3 py-2 rounded-lg bg-rose-950/70 border border-rose-500/50 text-xs text-rose-200">
-              {errorMsg}
-            </div>
-          )}
+          {errorMsg && <p className="text-xs text-rose-400">{errorMsg}</p>}
 
-          {/* Przyciski */}
-          <div className="pt-2 flex items-center justify-end gap-2.5">
+          <div className="pt-2 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition"
+              className="btn-secondary-sleek px-3.5 py-1.5 text-xs font-medium"
             >
               Anuluj
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-hextech flex items-center gap-2 transition disabled:opacity-50"
+              className="btn-primary-sleek px-4 py-1.5 font-medium text-xs flex items-center gap-1.5 disabled:opacity-50"
             >
-              {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Zapisz na Int Liście</span>
+              {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />}
+              <span>Zapisz</span>
             </button>
           </div>
         </form>

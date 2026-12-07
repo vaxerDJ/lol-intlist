@@ -1,8 +1,8 @@
 pub mod lcu;
 
 use lcu::{
-    build_mock_snapshot, resolve_riot_id_via_lcu, spawn_lcu_watcher, LcuSnapshot,
-    ResolvedRiotAccount, SharedLcuState,
+    build_mock_snapshot, resolve_riot_id_via_lcu, spawn_lcu_watcher, start_matchmaking_via_lcu,
+    LcuSnapshot, ResolvedRiotAccount, SharedLcuState,
 };
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -63,6 +63,38 @@ async fn lookup_riot_id(
     }
 
     resolve_riot_id_via_lcu(&state, &game_name, &tag_line).await
+}
+
+/// Bezpieczny, tylko-do-odczytu dostęp do lokalnego API klienta LoL (rangi, profile, historia meczów).
+#[tauri::command]
+async fn lcu_get(state: State<'_, Arc<SharedLcuState>>, path: String) -> Result<Value, String> {
+    if !path.starts_with("/lol-") || path.contains("..") {
+        return Err("Niedozwolona ścieżka LCU.".to_string());
+    }
+    let creds = state
+        .credentials
+        .read()
+        .await
+        .clone()
+        .ok_or_else(|| "Klient League of Legends nie jest uruchomiony.".to_string())?;
+
+    lcu::lcu_get_json(&state.http_lcu, creds.lcu_port, &creds.lcu_token, &path)
+        .await
+        .ok_or_else(|| format!("LCU nie zwróciło danych dla {}", path))
+}
+
+#[tauri::command]
+async fn start_lcu_matchmaking(
+    state: State<'_, Arc<SharedLcuState>>,
+    queue_id: Option<i32>,
+) -> Result<String, String> {
+    if state.mock_override.read().await.is_some() {
+        return Ok(format!(
+            "Symulacja: uruchomiono szukanie meczu (queueId: {}).",
+            queue_id.unwrap_or(420)
+        ));
+    }
+    start_matchmaking_via_lcu(&state, queue_id).await
 }
 
 #[tauri::command]
@@ -208,7 +240,7 @@ pub fn run() {
 
             // 2. Ikona i menu w zasobniku systemowym (System Tray)
             let open_item =
-                MenuItem::with_id(app, "open", "Otwórz IntListę (Alt+I)", true, None::<&str>)?;
+                MenuItem::with_id(app, "open", "Otwórz Squad Hub (Alt+I)", true, None::<&str>)?;
             let mock_item = MenuItem::with_id(
                 app,
                 "mock",
@@ -221,7 +253,7 @@ pub fn run() {
             let tray_menu = Menu::with_items(app, &[&open_item, &mock_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
-                .tooltip("IntLista — Strażnik Lobby (Alt+I)")
+                .tooltip("Squad Hub — Ekipa LoL (Alt+I)")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false);
 
@@ -267,6 +299,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_lcu_snapshot,
             lookup_riot_id,
+            lcu_get,
+            start_lcu_matchmaking,
             toggle_mock_lobby,
             show_alert_overlay,
             hide_alert_overlay,

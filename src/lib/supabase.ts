@@ -4,6 +4,7 @@ import {
   LobbyParticipant,
   NoteTag,
   PlayerNote,
+  QueueSignalPayload,
   SeverityLevel,
   TrackedPlayer,
 } from "../types";
@@ -20,6 +21,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   discordWebhookUrl: "",
   soundEnabled: true,
   autoOverlayEnabled: true,
+  activeMemberId: "",
 };
 
 export function loadSettings(): AppSettings {
@@ -465,7 +467,7 @@ export async function checkLobbyAgainstDatabase(
 
 let activeChannel: RealtimeChannel | null = null;
 
-function notifyTeamBroadcast(): void {
+export function notifyTeamBroadcast(): void {
   if (!activeChannel) return;
   void activeChannel.send({
     type: "broadcast",
@@ -474,9 +476,19 @@ function notifyTeamBroadcast(): void {
   });
 }
 
+export function sendQueueSignal(payload: QueueSignalPayload): void {
+  if (!activeChannel) return;
+  void activeChannel.send({
+    type: "broadcast",
+    event: "queue-signal",
+    payload,
+  });
+}
+
 export function subscribeRealtimeChanges(
   settings: AppSettings,
-  onChanged: () => void
+  onChanged: () => void,
+  onQueueSignal?: (signal: QueueSignalPayload) => void
 ): () => void {
   const client = getSupabaseClient(settings);
   if (!client) return () => {};
@@ -486,6 +498,11 @@ export function subscribeRealtimeChanges(
   const channel: RealtimeChannel = client
     .channel(roomKey, { config: { broadcast: { self: false } } })
     .on("broadcast", { event: "intlist-sync" }, () => onChanged())
+    .on("broadcast", { event: "queue-signal" }, (msg) => {
+      if (onQueueSignal && msg?.payload) {
+        onQueueSignal(msg.payload as QueueSignalPayload);
+      }
+    })
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "players" },
