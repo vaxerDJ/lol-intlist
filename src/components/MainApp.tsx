@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Crosshair,
   Loader2,
+  type LucideIcon,
   Plus,
   Settings,
   ShieldAlert,
@@ -147,6 +148,9 @@ export const MainApp: React.FC = () => {
   squadRef.current = squad;
   lcuRef.current = lcu;
   settingsRef.current = settings;
+
+  const activeMember =
+    squad.members.find((m) => m.id === settings.activeMemberId) ?? null;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -476,9 +480,6 @@ export const MainApp: React.FC = () => {
     }
   }, [squad.accounts, snipeConfig, triggerSnipeLaunch]);
 
-  const activeMember =
-    squad.members.find((m) => m.id === settings.activeMemberId) ?? null;
-
   useEffect(() => {
     const nonSelf = lcu.lobbyPlayers.filter((p) => !p.isSelf);
     if (nonSelf.length === 0) {
@@ -775,7 +776,7 @@ export const MainApp: React.FC = () => {
   const navItems: Array<{
     id: ActiveTab;
     label: string;
-    icon: React.FC<{ className?: string; strokeWidth?: number }>;
+    icon: LucideIcon;
     badge?: React.ReactNode;
   }> = [
     { id: "leaderboard", label: "Ranking", icon: Trophy },

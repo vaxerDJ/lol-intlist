@@ -498,7 +498,7 @@ export function subscribeRealtimeChanges(
   const channel: RealtimeChannel = client
     .channel(roomKey, { config: { broadcast: { self: false } } })
     .on("broadcast", { event: "intlist-sync" }, () => onChanged())
-    .on("broadcast", { event: "queue-signal" }, (msg) => {
+    .on("broadcast", { event: "queue-signal" }, (msg: { payload?: unknown }) => {
       if (onQueueSignal && msg?.payload) {
         onQueueSignal(msg.payload as QueueSignalPayload);
       }
