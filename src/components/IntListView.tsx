@@ -76,14 +76,9 @@ export const IntListView: React.FC<IntListViewProps> = ({
     <div className="space-y-5">
       {/* Nagłówek */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">
-            Int lista
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Wspólna baza notatek o graczach śledzona po niezmiennym PUUID.
-          </p>
-        </div>
+        <h1 className="text-lg font-semibold tracking-tight text-white">
+          Int lista
+        </h1>
 
         <div className="flex items-center gap-2">
           {onOpenImport && (
@@ -116,7 +111,7 @@ export const IntListView: React.FC<IntListViewProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Szukaj po nicku, dawnym nicku, autorze lub treści notatki..."
+            placeholder="Szukaj gracza lub notatki..."
             className="w-full pl-10 pr-4 py-2 rounded-lg bg-[#111114] border border-white/[0.07] focus:border-indigo-400/40 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-600 transition duration-150"
           />
         </div>

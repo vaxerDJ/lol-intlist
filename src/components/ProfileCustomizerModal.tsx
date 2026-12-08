@@ -376,7 +376,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
             }`}
           >
             <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>1. Banner postaci i skin</span>
+            <span>Banner</span>
           </button>
 
           <button
@@ -389,7 +389,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
             }`}
           >
             <User className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>2. Awatar profilu, nick i rola</span>
+            <span>Profil i awatar</span>
           </button>
         </div>
 
@@ -538,7 +538,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-                      Nick profilu na Discordzie
+                      Nick
                     </label>
                     <input
                       type="text"
@@ -577,7 +577,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                 <div className="space-y-3 pt-2 border-t border-white/[0.06]">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <label className="text-[11px] font-medium text-zinc-400">
-                      Źródło awatara profilu
+                      Awatar
                     </label>
                     <div className="inline-flex p-0.5 rounded-lg bg-[#09090B] border border-white/[0.07] text-xs">
                       <button
@@ -680,7 +680,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                       {connectedAccountIcons.length > 0 && (
                         <div className="space-y-1.5">
                           <div className="text-[11px] text-zinc-500">
-                            Ikony z podpiętych kont tego profilu:
+                            Z podpiętych kont:
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
                             {connectedAccountIcons.map((acc) => (
@@ -711,7 +711,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] text-zinc-500">
-                            Popularne ikony przywoływacza lub wpisz dowolne ID:
+                            Ikona przywoływacza / ID:
                           </span>
                           <input
                             type="number"
@@ -754,7 +754,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                   {avatarMode === "CUSTOM_URL" && (
                     <div className="space-y-1.5">
                       <label className="block text-[11px] text-zinc-500">
-                        Bezpośredni link do obrazka lub GIF-a (np. Discord CDN / Imgur)
+                        Link do obrazka (URL)
                       </label>
                       <div className="relative">
                         <Link2
@@ -794,29 +794,24 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
           </div>
 
           {/* Dolny pasek zapisu */}
-          <div className="px-5 py-3.5 border-t border-white/[0.07] bg-[#0D0D10] flex items-center justify-between gap-3 shrink-0">
-            <span className="text-[11px] text-zinc-500">
-              Zmiany synchronizują się ze wszystkimi na Discordzie
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn-secondary-sleek px-3.5 py-1.5 text-xs font-medium"
-              >
-                Anuluj
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn-primary-sleek px-4 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
-              >
-                {saving && (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
-                )}
-                <span>Zapisz wygląd profilu</span>
-              </button>
-            </div>
+          <div className="px-5 py-3.5 border-t border-white/[0.07] bg-[#0D0D10] flex items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-secondary-sleek px-3.5 py-1.5 text-xs font-medium"
+            >
+              Anuluj
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-primary-sleek px-4 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {saving && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
+              )}
+              <span>Zapisz</span>
+            </button>
           </div>
         </form>
       </div>

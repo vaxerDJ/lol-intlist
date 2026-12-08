@@ -348,14 +348,9 @@ export const HeroLpChart: React.FC<HeroLpChartProps> = ({
           <div>
             <h2 className="text-[13px] font-semibold text-zinc-100">
               {isProfileMode
-                ? `Wykres LP wszystkich podłączonych kont (${matchingAllAccounts.length})`
-                : `Progresja LP — podłączone konta (${rankedAccounts.length})`}
+                ? `Historia LP (${matchingAllAccounts.length})`
+                : `Historia LP (${rankedAccounts.length})`}
             </h2>
-            <p className="text-[11px] text-zinc-500">
-              {isProfileMode
-                ? "Porównanie Maina i wszystkich Smurfów/Altów na wspólnej skali LP"
-                : "Kliknij konto w legendzie, aby ukryć/pokazać serię, lub najedź na punkt"}
-            </p>
           </div>
         </div>
 
@@ -529,8 +524,8 @@ export const HeroLpChart: React.FC<HeroLpChartProps> = ({
         {allPoints.length === 0 ? (
           <div className="h-48 flex items-center justify-center text-xs text-zinc-500">
             {unrankedAccounts.length > 0
-              ? "Podłączone konta są obecnie Unranked — zsynchronizuj z włączonym klientem LoL, aby pobrać rangi i LP."
-              : "Brak zrankowanych kont do narysowania wykresu."}
+              ? "Brak rangi Solo/Duo."
+              : "Brak danych LP."}
           </div>
         ) : (
           <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-56 overflow-visible">

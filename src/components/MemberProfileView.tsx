@@ -392,7 +392,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   };
 
   const handleAddLoggedLcuAccount = async () => {
-    if (!lcu.currentSummoner || lcu.isMock) return;
+    if (!lcu.currentSummoner) return;
     if (!verifyPin()) return;
     const idx = lcu.currentSummoner.lastIndexOf("#");
     if (idx <= 0) return;
@@ -616,7 +616,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={onSyncAll}
-                  disabled={!(lcu.connected && !lcu.isMock) || syncingAll}
+                  disabled={!lcu.connected || syncingAll}
                   className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40"
                   title="Pobierz aktualne rangi, LP i mecze z włączonego klienta LoL"
                 >
@@ -646,7 +646,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 </button>
               )}
 
-              {!isActiveMe ? (
+              {!isActiveMe && (
                 <button
                   type="button"
                   onClick={() => onSetAsMe(member)}
@@ -655,11 +655,6 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                   <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>Ustaw jako mój</span>
                 </button>
-              ) : (
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[11px] font-medium text-emerald-300 inline-flex items-center gap-1.5">
-                  <Check className="w-3 h-3" strokeWidth={1.75} />
-                  <span>Twój aktywny profil</span>
-                </span>
               )}
             </div>
           </div>
@@ -756,9 +751,9 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         >
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="text-xs font-medium text-zinc-200">
-              Podepnij konto League of Legends do profilu {member.nickname}
+              Dodaj konto
             </div>
-            {lcu.connected && lcu.currentSummoner && !lcu.isMock && (
+            {lcu.connected && lcu.currentSummoner && (
               <button
                 type="button"
                 disabled={submitting}
@@ -851,7 +846,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
         {enrichedAccounts.length === 0 ? (
           <div className="surface-card p-8 text-center text-xs text-zinc-500">
-            Brak podpiętych kont. Kliknij „Podepnij konto” powyżej.
+            Brak podpiętych kont.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1174,7 +1169,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           <div className="surface-card overflow-hidden">
             <div className="px-4 py-3 border-b border-white/[0.07]">
               <h3 className="text-xs font-semibold text-zinc-200">
-                Wspólne Duo z ekipą
+                Wspólne Duo
               </h3>
             </div>
             {myDuos.length === 0 ? (
@@ -1221,7 +1216,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           <div className="surface-card overflow-hidden">
             <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
               <h3 className="text-xs font-semibold text-zinc-200">
-                Zgłoszeni na Int listę
+                Zgłoszeni
               </h3>
               <span className="text-[11px] font-num text-zinc-500">
                 {notesAuthored.length}

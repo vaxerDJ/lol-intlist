@@ -50,14 +50,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ squad }) => {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-base font-semibold tracking-tight text-zinc-100">
-          Statystyki i analizy
-        </h1>
-        <p className="text-xs text-zinc-500 mt-0.5">
-          Przebieg LP w czasie, skuteczność wspólnego Duo oraz bezpośrednie porównanie graczy.
-        </p>
-      </div>
+      <h1 className="text-base font-semibold tracking-tight text-zinc-100">
+        Statystyki
+      </h1>
 
       {/* 1. Pełny wykres LP */}
       <HeroLpChart squad={squad} />
@@ -68,9 +63,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ squad }) => {
           <h2 className="text-[13px] font-semibold text-zinc-100">
             Skuteczność Duo
           </h2>
-          <p className="text-[11px] text-zinc-500 mt-0.5">
-            Wspólny winrate par z ekipy wyliczony z rozegranych razem gier.
-          </p>
         </div>
 
         {duoPairs.length === 0 ? (
@@ -133,7 +125,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ squad }) => {
         <section className="surface-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between flex-wrap gap-3">
             <h2 className="text-[13px] font-semibold text-zinc-100">
-              Porównanie 1 na 1
+              1v1
             </h2>
 
             <div className="flex items-center gap-2">

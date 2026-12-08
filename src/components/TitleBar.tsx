@@ -1,5 +1,5 @@
 import React from "react";
-import { Bell, BellOff, FlaskConical, Minus, Search, X } from "lucide-react";
+import { Bell, BellOff, Minus, Search, X } from "lucide-react";
 import { AppSettings, LcuSnapshot } from "../types";
 import {
   hideWindowToTray,
@@ -13,7 +13,6 @@ interface TitleBarProps {
   settings: AppSettings;
   isCloudReady: boolean;
   onToggleSound: () => void;
-  onToggleMock: () => void;
   onOpenSearch?: () => void;
 }
 
@@ -35,7 +34,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   settings,
   isCloudReady,
   onToggleSound,
-  onToggleMock,
   onOpenSearch,
 }) => {
   const phaseLabel = PHASE_LABELS[lcu.phase] ?? lcu.phase;
@@ -58,14 +56,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         <div className="flex items-center gap-2 text-xs text-zinc-400">
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              lcu.isMock
-                ? "bg-indigo-400"
-                : lcu.connected
-                ? "bg-emerald-400"
-                : "bg-zinc-600"
+              lcu.connected ? "bg-emerald-400" : "bg-zinc-600"
             }`}
           />
-          <span>{lcu.isMock ? "Symulacja lobby" : phaseLabel}</span>
+          <span>{phaseLabel}</span>
           {lcu.currentSummoner && (
             <span className="text-zinc-500 font-mono-code text-[11px]">
               · {lcu.currentSummoner}
@@ -96,21 +90,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({
               isCloudReady ? "bg-emerald-400" : "bg-zinc-600"
             }`}
           />
-          {isCloudReady ? "Live" : "Demo"}
+          {isCloudReady ? "Online" : "Offline"}
         </span>
-
-        <button
-          onClick={onToggleMock}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-150 ease-out border ${
-            lcu.isMock
-              ? "bg-indigo-500/20 text-indigo-200 border-indigo-400/35"
-              : "bg-[#111114] hover:bg-[#18181C] border-white/[0.07] hover:border-white/[0.13] text-zinc-400 hover:text-zinc-200"
-          }`}
-          title="Przetestuj wykrywanie w lobby"
-        >
-          <FlaskConical className="w-3.5 h-3.5" strokeWidth={1.5} />
-          <span>{lcu.isMock ? "Zakończ test" : "Symuluj lobby"}</span>
-        </button>
 
         <button
           onClick={onToggleSound}

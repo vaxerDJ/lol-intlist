@@ -10,12 +10,7 @@ import {
   SquadMember,
 } from "../types";
 import { getSupabaseClient, notifyTeamBroadcast } from "./supabase";
-import {
-  computeLpTotal,
-  formatRank,
-  formatRankShort,
-  rankStep,
-} from "./ranks";
+import { formatRank, formatRankShort, rankStep } from "./ranks";
 import {
   asNum,
   asObj,
@@ -30,7 +25,7 @@ import {
   sendDiscordNotification,
 } from "./tauriBridge";
 
-const DEMO_SQUAD_STORAGE_KEY = "squad_hub_demo_v3";
+const LOCAL_SQUAD_STORAGE_KEY = "squad_hub_local_v1";
 
 interface PackedProfileMeta {
   ai?: number; // avatar_icon_id
@@ -164,308 +159,33 @@ export function hashPin(pin: string): string {
   return `pin_${(h >>> 0).toString(16)}`;
 }
 
-// ============================================================================
-// Bogate dane startowe dla Trybu Demo (gdy baza jest pusta lub offline)
-// ============================================================================
-function buildInitialDemoData(): SquadData {
-  const now = Date.now();
-  const hr = 3600 * 1000;
+const EMPTY_LOCAL_SQUAD: SquadData = {
+  members: [],
+  accounts: [],
+  snapshots: [],
+  entries: [],
+};
 
-  const members: SquadMember[] = [
-    {
-      id: "m-vaxer",
-      nickname: "Vaxer",
-      role_main: "MIDDLE",
-      avatar_champion_id: 157009,
-      avatar_icon_id: null,
-      avatar_custom_url: null,
-      banner_champion_id: 157,
-      banner_skin_id: 157009,
-      banner_skin_name: "Nightbringer Yasuo",
-      pin_hash: null,
-      created_at: new Date(now - 30 * 24 * hr).toISOString(),
-    },
-    {
-      id: "m-marek",
-      nickname: "Marek",
-      role_main: "JUNGLE",
-      avatar_champion_id: 64004,
-      avatar_icon_id: null,
-      avatar_custom_url: null,
-      banner_champion_id: 64,
-      banner_skin_id: 64004,
-      banner_skin_name: "Muay Thai Lee Sin",
-      pin_hash: null,
-      created_at: new Date(now - 28 * 24 * hr).toISOString(),
-    },
-    {
-      id: "m-kuba",
-      nickname: "Kuba",
-      role_main: "TOP",
-      avatar_champion_id: 266,
-      avatar_icon_id: null,
-      avatar_custom_url: null,
-      banner_champion_id: 266,
-      banner_skin_id: 266007,
-      banner_skin_name: "Blood Moon Aatrox",
-      pin_hash: null,
-      created_at: new Date(now - 25 * 24 * hr).toISOString(),
-    },
-    {
-      id: "m-tomek",
-      nickname: "Tomek",
-      role_main: "BOTTOM",
-      avatar_champion_id: 202,
-      avatar_icon_id: null,
-      avatar_custom_url: null,
-      banner_champion_id: 202,
-      banner_skin_id: 202005,
-      banner_skin_name: "Dark Cosmic Jhin",
-      pin_hash: null,
-      created_at: new Date(now - 20 * 24 * hr).toISOString(),
-    },
-  ];
-
-  const accounts: RiotAccount[] = [
-    {
-      id: "acc-vaxer-main",
-      member_id: "m-vaxer",
-      puuid: "demo-puuid-vaxer-1",
-      game_name: "Vaxer",
-      tag_line: "EUNE",
-      region: "EUNE",
-      account_kind: "MAIN",
-      profile_icon_id: 588,
-      summoner_level: 342,
-      solo_tier: "MASTER",
-      solo_division: "",
-      solo_lp: 148,
-      solo_wins: 94,
-      solo_losses: 71,
-      solo_lp_total: computeLpTotal("MASTER", "", 148),
-      peak_lp_total: computeLpTotal("MASTER", "", 172),
-      flex_tier: "DIAMOND",
-      flex_division: "II",
-      flex_lp: 55,
-      live_status: "IN_GAME",
-      live_match: {
-        startedAt: new Date(now - 14 * 60 * 1000).toISOString(),
-        queueLabel: "Ranked Solo/Duo",
-        myPuuid: "demo-puuid-vaxer-1",
-        allyAvg: computeLpTotal("MASTER", "", 85),
-        enemyAvg: computeLpTotal("MASTER", "", 102),
-        players: [
-          { puuid: "demo-puuid-vaxer-1", gameName: "Vaxer", tagLine: "EUNE", championId: 157, position: "MIDDLE", team: "ALLY", tier: "MASTER", division: "", lp: 148, lpTotal: 2948, isSquad: true },
-          { puuid: "demo-puuid-marek-1", gameName: "LeeSinEnjoyer", tagLine: "EUNE", championId: 64, position: "JUNGLE", team: "ALLY", tier: "DIAMOND", division: "I", lp: 76, lpTotal: 2776, isSquad: true },
-          { puuid: "ally-3", gameName: "OrnnForge", tagLine: "PL1", championId: 516, position: "TOP", team: "ALLY", tier: "MASTER", division: "", lp: 42, lpTotal: 2842, isSquad: false },
-          { puuid: "ally-4", gameName: "Kaisadiff", tagLine: "EUNE", championId: 145, position: "BOTTOM", team: "ALLY", tier: "MASTER", division: "", lp: 91, lpTotal: 2891, isSquad: false },
-          { puuid: "ally-5", gameName: "HookCity", tagLine: "EUNE", championId: 111, position: "UTILITY", team: "ALLY", tier: "DIAMOND", division: "I", lp: 68, lpTotal: 2768, isSquad: false },
-          { puuid: "enemy-1", gameName: "RivenBlade", tagLine: "EUNE", championId: 92, position: "TOP", team: "ENEMY", tier: "MASTER", division: "", lp: 120, lpTotal: 2920, isSquad: false },
-          { puuid: "enemy-2", gameName: "ViegoKing", tagLine: "EUW", championId: 234, position: "JUNGLE", team: "ENEMY", tier: "MASTER", division: "", lp: 64, lpTotal: 2864, isSquad: false },
-          { puuid: "enemy-3", gameName: "SyndraOTP", tagLine: "EUNE", championId: 134, position: "MIDDLE", team: "ENEMY", tier: "MASTER", division: "", lp: 185, lpTotal: 2985, isSquad: false },
-          { puuid: "enemy-4", gameName: "EzrealQ", tagLine: "EUNE", championId: 81, position: "BOTTOM", team: "ENEMY", tier: "MASTER", division: "", lp: 40, lpTotal: 2840, isSquad: false },
-          { puuid: "enemy-5", gameName: "Lulu Polymorph", tagLine: "EUNE", championId: 117, position: "UTILITY", team: "ENEMY", tier: "MASTER", division: "", lp: 101, lpTotal: 2901, isSquad: false },
-        ],
-      },
-      live_updated_at: new Date(now).toISOString(),
-      last_synced_at: new Date(now - 5 * 60 * 1000).toISOString(),
-      created_at: new Date(now - 30 * 24 * hr).toISOString(),
-    },
-    {
-      id: "acc-vaxer-smurf",
-      member_id: "m-vaxer",
-      puuid: "demo-puuid-vaxer-2",
-      game_name: "KatanaZero",
-      tag_line: "SMURF",
-      region: "EUW",
-      account_kind: "SMURF",
-      profile_icon_id: 4568,
-      summoner_level: 58,
-      solo_tier: "DIAMOND",
-      solo_division: "III",
-      solo_lp: 88,
-      solo_wins: 36,
-      solo_losses: 14,
-      solo_lp_total: computeLpTotal("DIAMOND", "III", 88),
-      peak_lp_total: computeLpTotal("DIAMOND", "III", 88),
-      flex_tier: "UNRANKED",
-      flex_division: "",
-      flex_lp: 0,
-      live_status: "OFFLINE",
-      live_match: null,
-      live_updated_at: new Date(now - 6 * hr).toISOString(),
-      last_synced_at: new Date(now - 6 * hr).toISOString(),
-      created_at: new Date(now - 14 * 24 * hr).toISOString(),
-    },
-    {
-      id: "acc-marek-main",
-      member_id: "m-marek",
-      puuid: "demo-puuid-marek-1",
-      game_name: "LeeSinEnjoyer",
-      tag_line: "EUNE",
-      region: "EUNE",
-      account_kind: "MAIN",
-      profile_icon_id: 1301,
-      summoner_level: 418,
-      solo_tier: "DIAMOND",
-      solo_division: "I",
-      solo_lp: 76,
-      solo_wins: 112,
-      solo_losses: 99,
-      solo_lp_total: computeLpTotal("DIAMOND", "I", 76),
-      peak_lp_total: computeLpTotal("MASTER", "", 15),
-      flex_tier: "EMERALD",
-      flex_division: "I",
-      flex_lp: 40,
-      live_status: "IN_GAME",
-      live_match: null,
-      live_updated_at: new Date(now).toISOString(),
-      last_synced_at: new Date(now - 8 * 60 * 1000).toISOString(),
-      created_at: new Date(now - 28 * 24 * hr).toISOString(),
-    },
-    {
-      id: "acc-kuba-main",
-      member_id: "m-kuba",
-      puuid: "demo-puuid-kuba-1",
-      game_name: "TopDieRepeat",
-      tag_line: "EUNE",
-      region: "EUNE",
-      account_kind: "MAIN",
-      profile_icon_id: 3541,
-      summoner_level: 289,
-      solo_tier: "EMERALD",
-      solo_division: "II",
-      solo_lp: 21,
-      solo_wins: 134,
-      solo_losses: 141,
-      solo_lp_total: computeLpTotal("EMERALD", "II", 21),
-      peak_lp_total: computeLpTotal("DIAMOND", "IV", 12),
-      flex_tier: "PLATINUM",
-      flex_division: "I",
-      flex_lp: 75,
-      live_status: "CHAMP_SELECT",
-      live_match: null,
-      live_updated_at: new Date(now).toISOString(),
-      last_synced_at: new Date(now - 20 * 60 * 1000).toISOString(),
-      created_at: new Date(now - 25 * 24 * hr).toISOString(),
-    },
-    {
-      id: "acc-tomek-main",
-      member_id: "m-tomek",
-      puuid: "demo-puuid-tomek-1",
-      game_name: "FourBullets",
-      tag_line: "PL1",
-      region: "EUNE",
-      account_kind: "MAIN",
-      profile_icon_id: 4050,
-      summoner_level: 195,
-      solo_tier: "PLATINUM",
-      solo_division: "I",
-      solo_lp: 64,
-      solo_wins: 62,
-      solo_losses: 56,
-      solo_lp_total: computeLpTotal("PLATINUM", "I", 64),
-      peak_lp_total: computeLpTotal("EMERALD", "IV", 29),
-      flex_tier: "GOLD",
-      flex_division: "I",
-      flex_lp: 90,
-      live_status: "LOBBY",
-      live_match: null,
-      live_updated_at: new Date(now).toISOString(),
-      last_synced_at: new Date(now - 3 * hr).toISOString(),
-      created_at: new Date(now - 20 * 24 * hr).toISOString(),
-    },
-  ];
-
-  // Historia LP do wykresu, bilansu dnia i MMR
-  const snapshots: LpSnapshot[] = [
-    // Vaxer (+76 LP dzisiaj, zdrowe MMR +25/-16)
-    { id: "s1", account_id: "acc-vaxer-main", tier: "MASTER", division: "", lp: 48, lp_total: 2848, delta_lp: 0, games_delta: 0, wins: 89, losses: 70, recorded_at: new Date(now - 48 * hr).toISOString() },
-    { id: "s2", account_id: "acc-vaxer-main", tier: "MASTER", division: "", lp: 72, lp_total: 2872, delta_lp: 24, games_delta: 1, wins: 90, losses: 70, recorded_at: new Date(now - 26 * hr).toISOString() },
-    { id: "s3", account_id: "acc-vaxer-main", tier: "MASTER", division: "", lp: 98, lp_total: 2898, delta_lp: 26, games_delta: 1, wins: 91, losses: 70, recorded_at: new Date(now - 6 * hr).toISOString() },
-    { id: "s4", account_id: "acc-vaxer-main", tier: "MASTER", division: "", lp: 82, lp_total: 2882, delta_lp: -16, games_delta: 1, wins: 91, losses: 71, recorded_at: new Date(now - 4.5 * hr).toISOString() },
-    { id: "s5", account_id: "acc-vaxer-main", tier: "MASTER", division: "", lp: 107, lp_total: 2907, delta_lp: 25, games_delta: 1, wins: 92, losses: 71, recorded_at: new Date(now - 3 * hr).toISOString() },
-    { id: "s6", account_id: "acc-vaxer-main", tier: "MASTER", division: "", lp: 148, lp_total: 2948, delta_lp: 41, games_delta: 2, wins: 94, losses: 71, recorded_at: new Date(now - 1 * hr).toISOString() },
-
-    // Vaxer Smurf (KatanaZero#SMURF - dynamiczny wjazd z D4 do D3 88 LP!)
-    { id: "s17", account_id: "acc-vaxer-smurf", tier: "DIAMOND", division: "IV", lp: 74, lp_total: 2474, delta_lp: 0, games_delta: 0, wins: 32, losses: 14, recorded_at: new Date(now - 52 * hr).toISOString() },
-    { id: "s18", account_id: "acc-vaxer-smurf", tier: "DIAMOND", division: "III", lp: 2, lp_total: 2502, delta_lp: 28, games_delta: 1, wins: 33, losses: 14, recorded_at: new Date(now - 38 * hr).toISOString() },
-    { id: "s19", account_id: "acc-vaxer-smurf", tier: "DIAMOND", division: "III", lp: 31, lp_total: 2531, delta_lp: 29, games_delta: 1, wins: 34, losses: 14, recorded_at: new Date(now - 27 * hr).toISOString() },
-    { id: "s20", account_id: "acc-vaxer-smurf", tier: "DIAMOND", division: "III", lp: 60, lp_total: 2560, delta_lp: 29, games_delta: 1, wins: 35, losses: 14, recorded_at: new Date(now - 14 * hr).toISOString() },
-    { id: "s21", account_id: "acc-vaxer-smurf", tier: "DIAMOND", division: "III", lp: 88, lp_total: 2588, delta_lp: 28, games_delta: 1, wins: 36, losses: 14, recorded_at: new Date(now - 6 * hr).toISOString() },
-
-    // Marek (+42 LP dzisiaj)
-    { id: "s7", account_id: "acc-marek-main", tier: "DIAMOND", division: "I", lp: 34, lp_total: 2734, delta_lp: 0, games_delta: 0, wins: 110, losses: 99, recorded_at: new Date(now - 22 * hr).toISOString() },
-    { id: "s8", account_id: "acc-marek-main", tier: "DIAMOND", division: "I", lp: 55, lp_total: 2755, delta_lp: 21, games_delta: 1, wins: 111, losses: 99, recorded_at: new Date(now - 3 * hr).toISOString() },
-    { id: "s9", account_id: "acc-marek-main", tier: "DIAMOND", division: "I", lp: 76, lp_total: 2776, delta_lp: 21, games_delta: 1, wins: 112, losses: 99, recorded_at: new Date(now - 1 * hr).toISOString() },
-
-    // Kuba (-69 LP dzisiaj, zepsute MMR +17/-23 -> Wall of Shame!)
-    { id: "s10", account_id: "acc-kuba-main", tier: "EMERALD", division: "II", lp: 90, lp_total: 2290, delta_lp: 0, games_delta: 0, wins: 133, losses: 137, recorded_at: new Date(now - 20 * hr).toISOString() },
-    { id: "s11", account_id: "acc-kuba-main", tier: "EMERALD", division: "II", lp: 67, lp_total: 2267, delta_lp: -23, games_delta: 1, wins: 133, losses: 138, recorded_at: new Date(now - 5 * hr).toISOString() },
-    { id: "s12", account_id: "acc-kuba-main", tier: "EMERALD", division: "II", lp: 84, lp_total: 2284, delta_lp: 17, games_delta: 1, wins: 134, losses: 138, recorded_at: new Date(now - 4 * hr).toISOString() },
-    { id: "s13", account_id: "acc-kuba-main", tier: "EMERALD", division: "II", lp: 60, lp_total: 2260, delta_lp: -24, games_delta: 1, wins: 134, losses: 139, recorded_at: new Date(now - 2.5 * hr).toISOString() },
-    { id: "s14", account_id: "acc-kuba-main", tier: "EMERALD", division: "II", lp: 21, lp_total: 2221, delta_lp: -39, games_delta: 2, wins: 134, losses: 141, recorded_at: new Date(now - 1 * hr).toISOString() },
-
-    // Tomek (+19 LP dzisiaj)
-    { id: "s15", account_id: "acc-tomek-main", tier: "PLATINUM", division: "I", lp: 45, lp_total: 1945, delta_lp: 0, games_delta: 0, wins: 61, losses: 56, recorded_at: new Date(now - 18 * hr).toISOString() },
-    { id: "s16", account_id: "acc-tomek-main", tier: "PLATINUM", division: "I", lp: 64, lp_total: 1964, delta_lp: 19, games_delta: 1, wins: 62, losses: 56, recorded_at: new Date(now - 2 * hr).toISOString() },
-  ];
-
-  // Wspólne mecze pod Duo Synergy + indywidualne statystyki championów
-  const entries: MatchEntry[] = [
-    // Vaxer + Marek: 4 wygrane na 5 wspólnych gier (80% WR - Złote Duo!)
-    { game_id: 7001, puuid: "demo-puuid-vaxer-1", queue_id: 420, played_at: new Date(now - 1 * hr).toISOString(), duration_sec: 1680, team_id: 100, champion_id: 157, win: true, kills: 11, deaths: 3, assists: 9, cs: 235 },
-    { game_id: 7001, puuid: "demo-puuid-marek-1", queue_id: 420, played_at: new Date(now - 1 * hr).toISOString(), duration_sec: 1680, team_id: 100, champion_id: 64, win: true, kills: 8, deaths: 4, assists: 14, cs: 182 },
-
-    { game_id: 7002, puuid: "demo-puuid-vaxer-1", queue_id: 420, played_at: new Date(now - 2 * hr).toISOString(), duration_sec: 1920, team_id: 200, champion_id: 777, win: true, kills: 9, deaths: 2, assists: 7, cs: 261 },
-    { game_id: 7002, puuid: "demo-puuid-marek-1", queue_id: 420, played_at: new Date(now - 2 * hr).toISOString(), duration_sec: 1920, team_id: 200, champion_id: 234, win: true, kills: 12, deaths: 5, assists: 8, cs: 198 },
-
-    { game_id: 7003, puuid: "demo-puuid-vaxer-1", queue_id: 420, played_at: new Date(now - 3 * hr).toISOString(), duration_sec: 1540, team_id: 100, champion_id: 157, win: true, kills: 14, deaths: 4, assists: 6, cs: 219 },
-    { game_id: 7003, puuid: "demo-puuid-marek-1", queue_id: 420, played_at: new Date(now - 3 * hr).toISOString(), duration_sec: 1540, team_id: 100, champion_id: 64, win: true, kills: 6, deaths: 2, assists: 17, cs: 170 },
-
-    { game_id: 7004, puuid: "demo-puuid-vaxer-1", queue_id: 420, played_at: new Date(now - 4.5 * hr).toISOString(), duration_sec: 2050, team_id: 100, champion_id: 238, win: false, kills: 7, deaths: 7, assists: 4, cs: 240 },
-    { game_id: 7004, puuid: "demo-puuid-marek-1", queue_id: 420, played_at: new Date(now - 4.5 * hr).toISOString(), duration_sec: 2050, team_id: 100, champion_id: 141, win: false, kills: 4, deaths: 8, assists: 6, cs: 175 },
-
-    { game_id: 7005, puuid: "demo-puuid-vaxer-1", queue_id: 420, played_at: new Date(now - 6 * hr).toISOString(), duration_sec: 1750, team_id: 200, champion_id: 157, win: true, kills: 10, deaths: 2, assists: 11, cs: 248 },
-    { game_id: 7005, puuid: "demo-puuid-marek-1", queue_id: 420, played_at: new Date(now - 6 * hr).toISOString(), duration_sec: 1750, team_id: 200, champion_id: 64, win: true, kills: 7, deaths: 3, assists: 15, cs: 185 },
-
-    // Kuba + Tomek: 1 wygrana na 4 wspólne gry (25% WR - Zakaz wspólnego Duo!)
-    { game_id: 7010, puuid: "demo-puuid-kuba-1", queue_id: 420, played_at: new Date(now - 1 * hr).toISOString(), duration_sec: 1620, team_id: 100, champion_id: 266, win: false, kills: 2, deaths: 9, assists: 3, cs: 168 },
-    { game_id: 7010, puuid: "demo-puuid-tomek-1", queue_id: 420, played_at: new Date(now - 1 * hr).toISOString(), duration_sec: 1620, team_id: 100, champion_id: 202, win: false, kills: 4, deaths: 7, assists: 5, cs: 192 },
-
-    { game_id: 7011, puuid: "demo-puuid-kuba-1", queue_id: 420, played_at: new Date(now - 1.8 * hr).toISOString(), duration_sec: 1810, team_id: 200, champion_id: 122, win: false, kills: 3, deaths: 8, assists: 2, cs: 174 },
-    { game_id: 7011, puuid: "demo-puuid-tomek-1", queue_id: 420, played_at: new Date(now - 1.8 * hr).toISOString(), duration_sec: 1810, team_id: 200, champion_id: 51, win: false, kills: 5, deaths: 6, assists: 4, cs: 210 },
-
-    { game_id: 7012, puuid: "demo-puuid-kuba-1", queue_id: 420, played_at: new Date(now - 2.5 * hr).toISOString(), duration_sec: 1740, team_id: 100, champion_id: 875, win: false, kills: 4, deaths: 7, assists: 4, cs: 165 },
-    { game_id: 7012, puuid: "demo-puuid-tomek-1", queue_id: 420, played_at: new Date(now - 2.5 * hr).toISOString(), duration_sec: 1740, team_id: 100, champion_id: 202, win: false, kills: 6, deaths: 5, assists: 7, cs: 204 },
-
-    { game_id: 7013, puuid: "demo-puuid-kuba-1", queue_id: 420, played_at: new Date(now - 4 * hr).toISOString(), duration_sec: 1900, team_id: 100, champion_id: 266, win: true, kills: 8, deaths: 4, assists: 7, cs: 215 },
-    { game_id: 7013, puuid: "demo-puuid-tomek-1", queue_id: 420, played_at: new Date(now - 4 * hr).toISOString(), duration_sec: 1900, team_id: 100, champion_id: 202, win: true, kills: 11, deaths: 2, assists: 9, cs: 238 },
-  ];
-
-  return { members, accounts, snapshots, entries };
-}
-
-function loadDemoSquad(): SquadData {
+function loadLocalSquad(): SquadData {
   try {
-    const raw = localStorage.getItem(DEMO_SQUAD_STORAGE_KEY);
-    if (!raw) {
-      const init = buildInitialDemoData();
-      localStorage.setItem(DEMO_SQUAD_STORAGE_KEY, JSON.stringify(init));
-      return init;
-    }
+    const raw = localStorage.getItem(LOCAL_SQUAD_STORAGE_KEY);
+    if (!raw) return { ...EMPTY_LOCAL_SQUAD };
     const parsed = JSON.parse(raw) as SquadData;
-    parsed.members = (parsed.members ?? []).map((m) =>
-      normalizeMemberRow(m as unknown as Record<string, unknown>)
-    );
-    return parsed;
+    return {
+      members: (parsed.members ?? []).map((m) =>
+        normalizeMemberRow(m as unknown as Record<string, unknown>)
+      ),
+      accounts: parsed.accounts ?? [],
+      snapshots: parsed.snapshots ?? [],
+      entries: parsed.entries ?? [],
+    };
   } catch {
-    return buildInitialDemoData();
+    return { ...EMPTY_LOCAL_SQUAD };
   }
 }
 
-function saveDemoSquad(data: SquadData): void {
-  localStorage.setItem(DEMO_SQUAD_STORAGE_KEY, JSON.stringify(data));
+function saveLocalSquad(data: SquadData): void {
+  localStorage.setItem(LOCAL_SQUAD_STORAGE_KEY, JSON.stringify(data));
 }
 
 // ============================================================================
@@ -474,7 +194,7 @@ function saveDemoSquad(data: SquadData): void {
 export async function fetchSquadData(settings: AppSettings): Promise<SquadData> {
   const client = getSupabaseClient(settings);
   if (!client) {
-    return loadDemoSquad();
+    return loadLocalSquad();
   }
 
   const [mRes, aRes, sRes, eRes] = await Promise.all([
@@ -542,7 +262,7 @@ export async function createSquadMember(
     return normalizeMemberRow(data as unknown as Record<string, unknown>);
   }
 
-  const demo = loadDemoSquad();
+  const local = loadLocalSquad();
   const baseChamp =
     input.avatarChampionId >= 1000
       ? Math.floor(input.avatarChampionId / 1000)
@@ -561,8 +281,8 @@ export async function createSquadMember(
     pin_hash: pinHash,
     created_at: new Date().toISOString(),
   };
-  demo.members.push(created);
-  saveDemoSquad(demo);
+  local.members.push(created);
+  saveLocalSquad(local);
   return created;
 }
 
@@ -666,14 +386,14 @@ export async function updateSquadMemberProfile(
     );
   }
 
-  // 3. Tryb lokalny / Demo (localStorage)
-  const demo = loadDemoSquad();
-  const idx = demo.members.findIndex((m) => m.id === input.memberId);
+  // 3. Tryb lokalny (localStorage)
+  const local = loadLocalSquad();
+  const idx = local.members.findIndex((m) => m.id === input.memberId);
   if (idx < 0) {
     throw new Error("Nie znaleziono profilu.");
   }
   const updated: SquadMember = {
-    ...demo.members[idx],
+    ...local.members[idx],
     nickname: cleanNick,
     role_main: cleanRole,
     avatar_champion_id: cleanAvatarChamp,
@@ -685,8 +405,8 @@ export async function updateSquadMemberProfile(
     banner_skin_name: cleanBannerName,
     banner_splash_url: cleanBannerSplash,
   };
-  demo.members[idx] = updated;
-  saveDemoSquad(demo);
+  local.members[idx] = updated;
+  saveLocalSquad(local);
   return updated;
 }
 
@@ -763,11 +483,11 @@ export async function addRiotAccount(
     return { account: created, syncResult };
   }
 
-  const demo = loadDemoSquad();
+  const local = loadLocalSquad();
   const created: RiotAccount = {
     id: `acc-${Date.now()}`,
     member_id: input.memberId,
-    puuid: puuid ?? `demo-puuid-${Date.now()}`,
+    puuid: puuid ?? null,
     game_name: cleanName,
     tag_line: cleanTag,
     region: input.region.toUpperCase() || "EUNE",
@@ -790,8 +510,8 @@ export async function addRiotAccount(
     last_synced_at: null,
     created_at: new Date().toISOString(),
   };
-  demo.accounts.push(created);
-  saveDemoSquad(demo);
+  local.accounts.push(created);
+  saveLocalSquad(local);
 
   const syncResult = puuid
     ? await syncSingleAccountViaLcu(
@@ -824,10 +544,10 @@ export async function removeRiotAccount(
     notifyTeamBroadcast();
     return;
   }
-  const demo = loadDemoSquad();
-  demo.accounts = demo.accounts.filter((a) => a.id !== accountId);
-  demo.snapshots = demo.snapshots.filter((s) => s.account_id !== accountId);
-  saveDemoSquad(demo);
+  const local = loadLocalSquad();
+  local.accounts = local.accounts.filter((a) => a.id !== accountId);
+  local.snapshots = local.snapshots.filter((s) => s.account_id !== accountId);
+  saveLocalSquad(local);
 }
 
 // ============================================================================
@@ -948,15 +668,15 @@ export async function syncSingleAccountViaLcu(
     rankedRaw = fallbackUnrankedRaw;
   }
 
-  // Tryb lokalny (bez Supabase) — zapisz prawdziwe dane z LCU do localStorage!
+  // Tryb lokalny (bez Supabase) — zapisz prawdziwe dane z LCU do localStorage
   if (!client) {
-    const demo = loadDemoSquad();
-    const accIdx = demo.accounts.findIndex((a) => a.id === account.id);
+    const local = loadLocalSquad();
+    const accIdx = local.accounts.findIndex((a) => a.id === account.id);
     let resultRankLabel = "Unranked";
     let resultStatus: AccountSyncResult["status"] = "NO_RANKED_DATA";
 
     if (accIdx >= 0) {
-      const prev = demo.accounts[accIdx];
+      const prev = local.accounts[accIdx];
       let nextAcc: RiotAccount = {
         ...prev,
         puuid,
@@ -980,9 +700,9 @@ export async function syncSingleAccountViaLcu(
           r.soloLpTotal >= 0 &&
           (r.soloLpTotal !== prev.solo_lp_total ||
             gamesDelta !== 0 ||
-            !demo.snapshots.some((s) => s.account_id === prev.id))
+            !local.snapshots.some((s) => s.account_id === prev.id))
         ) {
-          demo.snapshots.push({
+          local.snapshots.push({
             id: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             account_id: prev.id,
             tier: r.soloTier,
@@ -1022,7 +742,7 @@ export async function syncSingleAccountViaLcu(
             : "UNRANKED";
       }
 
-      demo.accounts[accIdx] = nextAcc;
+      local.accounts[accIdx] = nextAcc;
     }
 
     const histLocal = await lcuGet(
@@ -1031,15 +751,15 @@ export async function syncSingleAccountViaLcu(
     if (histLocal) {
       const parsedEntries = parseMatchHistory(histLocal, puuid);
       for (const ent of parsedEntries) {
-        const existingIdx = demo.entries.findIndex(
+        const existingIdx = local.entries.findIndex(
           (x) => x.game_id === ent.game_id && x.puuid === ent.puuid
         );
-        if (existingIdx >= 0) demo.entries[existingIdx] = ent;
-        else demo.entries.push(ent);
+        if (existingIdx >= 0) local.entries[existingIdx] = ent;
+        else local.entries.push(ent);
       }
     }
 
-    saveDemoSquad(demo);
+    saveLocalSquad(local);
     return {
       accountId: account.id,
       riotId: `${gameName}#${tagLine}`,
@@ -1236,7 +956,7 @@ export async function syncLiveStateForCurrentSummoner(
   squad: SquadData
 ): Promise<void> {
   const client = getSupabaseClient(settings);
-  if (!client || !lcu.connected || lcu.isMock || !lcu.currentPuuid) return;
+  if (!client || !lcu.connected || !lcu.currentPuuid) return;
 
   const myAccount = squad.accounts.find((a) => a.puuid === lcu.currentPuuid);
   if (!myAccount) return;

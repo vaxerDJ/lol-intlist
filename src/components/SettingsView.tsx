@@ -83,30 +83,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setStatusMsg(null);
     try {
       await sendDiscordNotification(draft.discordWebhookUrl, {
-        username: "squad · Lobby Radar",
+        username: "squad",
         embeds: [
           {
-            author: { name: "PODGLĄD RAPORTU CHAMP SELECTU" },
-            title: `${draft.authorName || "Vaxer"} wszedł do Champ Selectu`,
+            title: "Połączono z squad",
+            description: "Webhook Discord działa poprawnie.",
             color: 0x10b981,
-            fields: [
-              { name: "Średnie LP lobby", value: "**Master+ • 92 LP**", inline: true },
-              { name: "Konto w grze", value: "`Vaxer#EUNE`\nMaster • 148 LP", inline: true },
-              { name: "Int Lista", value: "✅ **Czyste lobby**", inline: true },
-              {
-                name: "Skład lobby (5)",
-                value:
-                  "🔹 **Vaxer#EUNE** (MID Yasuo) — Master • 148 LP · 57% WR\n▫️ **LeeSinEnjoyer#EUNE** (JNG Lee Sin) — Diamond I • 76 LP · 53% WR\n▫️ **OrnnForge#PL1** (TOP Ornn) — Master • 42 LP · 55% WR\n▫️ **Kaisadiff#EUNE** (ADC Kai'Sa) — Master • 91 LP · 59% WR\n▫️ **HookCity#EUNE** (SUP Nautilus) — Diamond I • 68 LP · 51% WR",
-              },
-            ],
-            footer: { text: "squad · Automatyczne powiadomienia lobby aktywne" },
             timestamp: new Date().toISOString(),
           },
         ],
       });
       setStatusMsg({
         type: "ok",
-        text: "Wysłano przykładowy raport Lobby na Discorda!",
+        text: "Wysłano wiadomość testową na Discorda.",
       });
     } catch (err) {
       setStatusMsg({
@@ -120,24 +109,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight text-white">
-          Ustawienia
-        </h1>
-        <p className="text-xs text-zinc-500 mt-0.5">
-          Połączenie ze wspólną bazą danych, powiadomienia i Discord Webhook.
-        </p>
-      </div>
+      <h1 className="text-lg font-semibold tracking-tight text-white">
+        Ustawienia
+      </h1>
 
       {/* Szybki Kod Ekipy */}
       <div className="surface-card p-5 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-100">Kod ekipy</h2>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Wklej kod otrzymany od znajomego na Discordzie, aby połączyć się jednym kliknięciem.
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold text-zinc-100">Kod ekipy</h2>
           <button
             type="button"
             onClick={handleCopyInviteCode}
@@ -151,7 +130,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>Kopiuj kod dla znajomych</span>
+                <span>Kopiuj kod</span>
               </>
             )}
           </button>
@@ -236,7 +215,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div className="border-t border-white/[0.06] pt-4 space-y-3">
           <div className="text-xs font-medium text-zinc-300">
-            Połączenie Supabase (zaawansowane)
+            Supabase
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -289,7 +268,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div className="border-t border-white/[0.06] pt-4 space-y-2">
           <label className="block text-xs font-medium text-zinc-300">
-            Discord Webhook (opcjonalnie)
+            Discord Webhook
           </label>
           <div className="flex gap-2">
             <input
@@ -307,7 +286,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={() => void handleTestWebhook()}
               className="btn-secondary-sleek px-3 py-2 text-xs font-medium disabled:opacity-40"
             >
-              Wyślij test
+              Test
             </button>
           </div>
         </div>

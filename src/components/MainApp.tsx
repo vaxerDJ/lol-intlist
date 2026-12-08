@@ -57,7 +57,6 @@ import {
   showAlertOverlay,
   startLcuMatchmaking,
   subscribeLcuUpdates,
-  toggleMockLobby,
 } from "../lib/tauriBridge";
 import {
   getMemberAvatarCandidates,
@@ -78,7 +77,6 @@ import { IntListView } from "./IntListView";
 import { BulkImportView } from "./BulkImportView";
 import { SettingsView } from "./SettingsView";
 import { AddNoteModal, PrefillTarget } from "./AddNoteModal";
-import { OverlayWindow } from "./OverlayWindow";
 import { CommandPalette } from "./CommandPalette";
 
 type ActiveTab =
@@ -92,7 +90,6 @@ type ActiveTab =
 
 const DEFAULT_LCU: LcuSnapshot = {
   connected: false,
-  isMock: false,
   phase: "Disconnected",
   queueId: null,
   currentSummoner: null,
@@ -127,8 +124,6 @@ export const MainApp: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTarget, setModalTarget] = useState<PrefillTarget | null>(null);
-  const [browserOverlayPreview, setBrowserOverlayPreview] =
-    useState<OverlayAlertPayload | null>(null);
 
   const [snipeConfig, setSnipeConfig] = useState<QueueSnipeConfig | null>(null);
   const [snipeStatus, setSnipeStatus] = useState<QueueSnipeStatus>({
@@ -217,9 +212,9 @@ export const MainApp: React.FC = () => {
         }
         setSnipeStatus({
           state: "TRIGGERED",
-          message: `Wystrzelono w kolejkę z ${cfg.targetNickname} (${queueLabel(
+          message: `Dołączono do kolejki z ${cfg.targetNickname} (${queueLabel(
             queueId ?? 420
-          )}) — źródło: ${sourceLabel}.`,
+          )}) — ${sourceLabel}.`,
           latencyMs,
           triggeredAt: new Date().toISOString(),
         });
@@ -265,9 +260,7 @@ export const MainApp: React.FC = () => {
       if (cfg.delayMs > 0 && !forceRun) {
         setSnipeStatus({
           state: "FIRING",
-          message: `${cfg.targetNickname} wszedł w Q! Uruchamiam kolejkę za ${(
-            cfg.delayMs / 1000
-          ).toFixed(0)}s...`,
+          message: `Start kolejki za ${(cfg.delayMs / 1000).toFixed(0)}s...`,
         });
         pendingTimerRef.current = window.setTimeout(() => {
           pendingTimerRef.current = null;
@@ -282,7 +275,7 @@ export const MainApp: React.FC = () => {
 
       setSnipeStatus({
         state: "FIRING",
-        message: `Wykryto wejście ${cfg.targetNickname} w Q! Klikam Znajdź Mecz...`,
+        message: "Uruchamiam kolejkę...",
       });
       void executeSnipeMatchmaking(cfg, sourceLabel, queueId, signalTs);
     },
@@ -341,7 +334,7 @@ export const MainApp: React.FC = () => {
   }, []);
 
   const handleSyncAllAccounts = useCallback(async () => {
-    if (!lcu.connected || lcu.isMock || syncingAll) return;
+    if (!lcu.connected || syncingAll) return;
     setSyncingAll(true);
     try {
       const memberMap = new Map(squad.members.map((m) => [m.id, m.nickname]));
@@ -379,7 +372,6 @@ export const MainApp: React.FC = () => {
     }
   }, [
     lcu.connected,
-    lcu.isMock,
     lcu.currentPuuid,
     lcu.currentSummoner,
     syncingAll,
@@ -389,7 +381,7 @@ export const MainApp: React.FC = () => {
   ]);
 
   useEffect(() => {
-    if (!lcu.connected || lcu.isMock) {
+    if (!lcu.connected) {
       autoSyncedOnConnectRef.current = false;
       return;
     }
@@ -397,10 +389,10 @@ export const MainApp: React.FC = () => {
       autoSyncedOnConnectRef.current = true;
       void handleSyncAllAccounts();
     }
-  }, [lcu.connected, lcu.isMock, squad.accounts.length, handleSyncAllAccounts]);
+  }, [lcu.connected, squad.accounts.length, handleSyncAllAccounts]);
 
   useEffect(() => {
-    if (!lcu.connected || lcu.isMock) {
+    if (!lcu.connected) {
       prevLocalPhaseRef.current = "";
       return;
     }
@@ -526,7 +518,6 @@ export const MainApp: React.FC = () => {
       if (lcu.phase !== "ChampSelect") {
         lastDiscordLobbyReportedRef.current = "";
       }
-      setBrowserOverlayPreview(null);
       void hideAlertOverlay();
       return;
     }
@@ -555,17 +546,13 @@ export const MainApp: React.FC = () => {
               playAlertTone(maxSev);
             }
 
-            if (settings.autoOverlayEnabled) {
+            if (settings.autoOverlayEnabled && isTauriRuntime()) {
               const alertPayload: OverlayAlertPayload = {
                 detectedAt: new Date().toISOString(),
                 phase: lcu.phase,
                 matches,
               };
-              if (isTauriRuntime()) {
-                await showAlertOverlay(alertPayload);
-              } else {
-                setBrowserOverlayPreview(alertPayload);
-              }
+              await showAlertOverlay(alertPayload);
             }
           }
 
@@ -614,17 +601,6 @@ export const MainApp: React.FC = () => {
     const next = { ...settings, soundEnabled: !settings.soundEnabled };
     saveSettings(next);
     setSettings(next);
-  };
-
-  const handleToggleMock = async () => {
-    lastScannedSignatureRef.current = "";
-    lastDiscordLobbyReportedRef.current = "";
-    const snap = await toggleMockLobby(!lcu.isMock);
-    setLcu(snap);
-    if (snap.isMock) {
-      setViewingMemberId(null);
-      setActiveTab("live");
-    }
   };
 
   const handleOpenAddModal = (target: PrefillTarget | null) => {
@@ -757,7 +733,7 @@ export const MainApp: React.FC = () => {
         prevTargetInQueueRef.current = false;
         setSnipeStatus({
           state: "ARMED",
-          message: `Nasłuchuję wejścia ${member.nickname} w kolejkę...`,
+          message: "Czekam na kolejkę...",
         });
       }
     },
@@ -782,11 +758,6 @@ export const MainApp: React.FC = () => {
     },
     []
   );
-
-  const handleTestSnipeNow = useCallback(() => {
-    if (!snipeConfigRef.current) return;
-    triggerSnipeLaunch("Test ręczny", 420, Date.now(), true);
-  }, [triggerSnipeLaunch]);
 
   const openMemberProfile = (memberId: string) => {
     setViewingMemberId(memberId);
@@ -869,7 +840,6 @@ export const MainApp: React.FC = () => {
         settings={settings}
         isCloudReady={isCloudConfigured(settings)}
         onToggleSound={handleToggleSound}
-        onToggleMock={() => void handleToggleMock()}
         onOpenSearch={() => setPaletteOpen(true)}
       />
 
@@ -1100,10 +1070,12 @@ export const MainApp: React.FC = () => {
                   <LeaderboardView
                     squad={squad}
                     intListPlayers={players}
-                    lcuConnected={lcu.connected && !lcu.isMock}
+                    lcuConnected={lcu.connected}
                     syncingAll={syncingAll}
+                    isCloudReady={isCloudConfigured(settings)}
                     onSyncAll={() => void handleSyncAllAccounts()}
                     onGoToProfiles={() => switchMainTab("profiles")}
+                    onGoToSettings={() => switchMainTab("settings")}
                     onSelectMember={openMemberProfile}
                     snipeTargetMemberId={snipeConfig?.targetMemberId ?? null}
                     onToggleSnipe={(m) => handleArmSnipe(m)}
@@ -1117,11 +1089,9 @@ export const MainApp: React.FC = () => {
                       activeMemberId={settings.activeMemberId}
                       lcuConnected={lcu.connected}
                       snipeConfig={snipeConfig}
-                      snipeStatus={snipeStatus}
                       onArmSnipe={handleArmSnipe}
                       onUpdateOptions={handleUpdateSnipeOptions}
                       onCancelSnipe={handleCancelSnipe}
-                      onTestSnipeNow={handleTestSnipeNow}
                       onSelectMember={openMemberProfile}
                     />
                     <div className="border-t border-white/[0.07]" />
@@ -1131,7 +1101,6 @@ export const MainApp: React.FC = () => {
                       lcu={lcu}
                       players={players}
                       onQuickAdd={handleOpenAddModal}
-                      onToggleMock={() => void handleToggleMock()}
                     />
                   </div>
                 )}
@@ -1216,15 +1185,6 @@ export const MainApp: React.FC = () => {
           }
         }}
       />
-
-      {browserOverlayPreview && (
-        <div className="fixed bottom-4 right-4 z-40 w-[390px]">
-          <OverlayWindow
-            inlinePayload={browserOverlayPreview}
-            onDismissInline={() => setBrowserOverlayPreview(null)}
-          />
-        </div>
-      )}
     </div>
   );
 };

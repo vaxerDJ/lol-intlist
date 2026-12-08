@@ -134,19 +134,14 @@ export const LiveMatchesView: React.FC<LiveMatchesViewProps> = ({ squad }) => {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-base font-semibold tracking-tight text-zinc-100">
-          Mecze ekipy na żywo
-        </h1>
-        <p className="text-xs text-zinc-500 mt-0.5">
-          Aktywne gry znajomych wraz ze średnią rangą wylosowanego lobby.
-        </p>
-      </div>
+      <h1 className="text-base font-semibold tracking-tight text-zinc-100">
+        Mecze na żywo
+      </h1>
 
       {uniqueMatches.size === 0 ? (
         <div className="surface-card p-8 text-center">
           <p className="text-xs text-zinc-500">
-            Żaden z członków ekipy nie jest aktualnie w trakcie meczu.
+            Brak aktywnych meczów.
           </p>
         </div>
       ) : (

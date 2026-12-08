@@ -7,12 +7,7 @@ import {
 } from "../types";
 import { getChampionIconUrl, getChampionName, ROLE_LABELS } from "./champions";
 import { fetchRankedForPuuid, ParsedRanked } from "./lcuData";
-import {
-  computeLpTotal,
-  formatLpTotal,
-  formatRank,
-  winrate,
-} from "./ranks";
+import { formatLpTotal, formatRank, winrate } from "./ranks";
 import { sendDiscordNotification } from "./tauriBridge";
 
 export interface IntMatchInfo {
@@ -20,64 +15,6 @@ export interface IntMatchInfo {
   record: TrackedPlayer;
   renameDetected: string | null;
 }
-
-const MOCK_RANKS_BY_PUUID: Record<string, ParsedRanked> = {
-  "mock-self-puuid": {
-    soloTier: "MASTER",
-    soloDivision: "",
-    soloLp: 148,
-    soloWins: 94,
-    soloLosses: 71,
-    soloLpTotal: computeLpTotal("MASTER", "", 148),
-    flexTier: "UNRANKED",
-    flexDivision: "",
-    flexLp: 0,
-  },
-  "mock-puuid-inter-001": {
-    soloTier: "DIAMOND",
-    soloDivision: "I",
-    soloLp: 62,
-    soloWins: 88,
-    soloLosses: 92,
-    soloLpTotal: computeLpTotal("DIAMOND", "I", 62),
-    flexTier: "UNRANKED",
-    flexDivision: "",
-    flexLp: 0,
-  },
-  "mock-puuid-disco-002": {
-    soloTier: "MASTER",
-    soloDivision: "",
-    soloLp: 34,
-    soloWins: 65,
-    soloLosses: 61,
-    soloLpTotal: computeLpTotal("MASTER", "", 34),
-    flexTier: "UNRANKED",
-    flexDivision: "",
-    flexLp: 0,
-  },
-  "mock-puuid-clean-003": {
-    soloTier: "MASTER",
-    soloDivision: "",
-    soloLp: 112,
-    soloWins: 79,
-    soloLosses: 58,
-    soloLpTotal: computeLpTotal("MASTER", "", 112),
-    flexTier: "UNRANKED",
-    flexDivision: "",
-    flexLp: 0,
-  },
-  "mock-puuid-clean-004": {
-    soloTier: "DIAMOND",
-    soloDivision: "I",
-    soloLp: 89,
-    soloWins: 54,
-    soloLosses: 41,
-    soloLpTotal: computeLpTotal("DIAMOND", "I", 89),
-    flexTier: "UNRANKED",
-    flexDivision: "",
-    flexLp: 0,
-  },
-};
 
 export async function sendLobbyEnteredDiscordReport(params: {
   settings: AppSettings;
@@ -103,24 +40,15 @@ export async function sendLobbyEnteredDiscordReport(params: {
   // Pobierz rangi wszystkich członków lobby (w tym własną)
   const rankMap = new Map<string, ParsedRanked | null>();
 
-  if (lcu.isMock) {
-    for (const p of allies) {
-      rankMap.set(p.puuid, MOCK_RANKS_BY_PUUID[p.puuid] ?? null);
-    }
-    if (lcu.currentPuuid) {
-      rankMap.set(lcu.currentPuuid, MOCK_RANKS_BY_PUUID[lcu.currentPuuid] ?? null);
-    }
-  } else {
-    await Promise.all(
-      allies.map(async (p) => {
-        const r = await fetchRankedForPuuid(p.puuid);
-        rankMap.set(p.puuid, r);
-      })
-    );
-    if (lcu.currentPuuid && !rankMap.has(lcu.currentPuuid)) {
-      const myR = await fetchRankedForPuuid(lcu.currentPuuid);
-      rankMap.set(lcu.currentPuuid, myR);
-    }
+  await Promise.all(
+    allies.map(async (p) => {
+      const r = await fetchRankedForPuuid(p.puuid);
+      rankMap.set(p.puuid, r);
+    })
+  );
+  if (lcu.currentPuuid && !rankMap.has(lcu.currentPuuid)) {
+    const myR = await fetchRankedForPuuid(lcu.currentPuuid);
+    rankMap.set(lcu.currentPuuid, myR);
   }
 
   const lpValues: number[] = [];
@@ -232,9 +160,7 @@ export async function sendLobbyEnteredDiscordReport(params: {
         color: hasDanger ? 0xef4444 : 0x10b981,
         fields,
         footer: {
-          text: lcu.isMock
-            ? "squad · Raport testowy"
-            : `squad · ${lcu.region} · Skan PUUID aktywny`,
+          text: `squad · ${lcu.region}`,
         },
         timestamp: new Date().toISOString(),
       },

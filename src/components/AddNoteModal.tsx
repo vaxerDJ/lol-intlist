@@ -100,7 +100,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
       setLookupStatus("Pobrano PUUID z klienta LoL.");
     } else {
       setLookupStatus(
-        "Zapiszemy po Riot ID — PUUID dopnie się automatycznie przy spotkaniu."
+        "Nie znaleziono w LoL — zapisze się po Riot ID."
       );
     }
   };

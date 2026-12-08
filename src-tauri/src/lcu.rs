@@ -31,7 +31,6 @@ pub struct LobbyParticipant {
 #[serde(rename_all = "camelCase")]
 pub struct LcuSnapshot {
     pub connected: bool,
-    pub is_mock: bool,
     pub phase: String,
     pub queue_id: Option<i32>,
     pub current_summoner: Option<String>,
@@ -45,7 +44,6 @@ impl Default for LcuSnapshot {
     fn default() -> Self {
         Self {
             connected: false,
-            is_mock: false,
             phase: "Disconnected".to_string(),
             queue_id: None,
             current_summoner: None,
@@ -68,7 +66,6 @@ pub struct ResolvedRiotAccount {
 pub struct SharedLcuState {
     pub snapshot: RwLock<LcuSnapshot>,
     pub credentials: RwLock<Option<ClientCredentials>>,
-    pub mock_override: RwLock<Option<LcuSnapshot>>,
     pub http_lcu: Client,
 }
 
@@ -83,7 +80,6 @@ impl SharedLcuState {
         Self {
             snapshot: RwLock::new(LcuSnapshot::default()),
             credentials: RwLock::new(None),
-            mock_override: RwLock::new(None),
             http_lcu,
         }
     }
@@ -895,114 +891,11 @@ pub async fn resolve_riot_id_via_lcu(
     ))
 }
 
-pub fn build_mock_snapshot() -> LcuSnapshot {
-    let lobby = vec![
-        LobbyParticipant {
-            puuid: "mock-puuid-inter-001".to_string(),
-            game_name: "ReformedMid99".to_string(),
-            tag_line: "EUNE".to_string(),
-            champion_id: 157, // Yasuo
-            team: "ALLY".to_string(),
-            assigned_position: "MIDDLE".to_string(),
-            is_self: false,
-        },
-        LobbyParticipant {
-            puuid: "mock-puuid-disco-002".to_string(),
-            game_name: "SnowballTaxi".to_string(),
-            tag_line: "EUNE".to_string(),
-            champion_id: 20, // Nunu
-            team: "ALLY".to_string(),
-            assigned_position: "JUNGLE".to_string(),
-            is_self: false,
-        },
-        LobbyParticipant {
-            puuid: "mock-puuid-clean-003".to_string(),
-            game_name: "KrakowskiSupport".to_string(),
-            tag_line: "PL1".to_string(),
-            champion_id: 412, // Thresh
-            team: "ALLY".to_string(),
-            assigned_position: "UTILITY".to_string(),
-            is_self: false,
-        },
-        LobbyParticipant {
-            puuid: "mock-puuid-clean-004".to_string(),
-            game_name: "TopIslandEnjoyer".to_string(),
-            tag_line: "EUNE".to_string(),
-            champion_id: 266, // Aatrox
-            team: "ALLY".to_string(),
-            assigned_position: "TOP".to_string(),
-            is_self: false,
-        },
-    ];
-
-    let recent = vec![
-        LobbyParticipant {
-            puuid: "mock-puuid-lastgame-01".to_string(),
-            game_name: "Draven1v9God".to_string(),
-            tag_line: "EUNE".to_string(),
-            champion_id: 119, // Draven
-            team: "ALLY".to_string(),
-            assigned_position: "BOTTOM".to_string(),
-            is_self: false,
-        },
-        LobbyParticipant {
-            puuid: "mock-puuid-lastgame-02".to_string(),
-            game_name: "AFK Fountain".to_string(),
-            tag_line: "EUW".to_string(),
-            champion_id: 350, // Yuumi
-            team: "ALLY".to_string(),
-            assigned_position: "UTILITY".to_string(),
-            is_self: false,
-        },
-        LobbyParticipant {
-            puuid: "mock-puuid-enemy-01".to_string(),
-            game_name: "TiltedRivenOTP".to_string(),
-            tag_line: "EUNE".to_string(),
-            champion_id: 92, // Riven
-            team: "ENEMY".to_string(),
-            assigned_position: "TOP".to_string(),
-            is_self: false,
-        },
-        LobbyParticipant {
-            puuid: "mock-puuid-enemy-02".to_string(),
-            game_name: "ShacoMindset".to_string(),
-            tag_line: "EUNE".to_string(),
-            champion_id: 35, // Shaco
-            team: "ENEMY".to_string(),
-            assigned_position: "JUNGLE".to_string(),
-            is_self: false,
-        },
-    ];
-
-    LcuSnapshot {
-        connected: true,
-        is_mock: true,
-        phase: "ChampSelect".to_string(),
-        queue_id: Some(420),
-        current_summoner: Some("TwojeKonto#EUNE".to_string()),
-        current_puuid: Some("mock-self-puuid".to_string()),
-        region: "EUNE".to_string(),
-        lobby_players: lobby,
-        recent_players: recent,
-    }
-}
-
 pub fn spawn_lcu_watcher(app: AppHandle, state: Arc<SharedLcuState>) {
     tauri::async_runtime::spawn(async move {
         let mut cached_recent: Vec<LobbyParticipant> = Vec::new();
 
         loop {
-            // Jeśli włączony jest tryb symulacji (Mock), emituj go bez nadpisywania
-            if let Some(mock_snap) = state.mock_override.read().await.clone() {
-                {
-                    let mut snap_guard = state.snapshot.write().await;
-                    *snap_guard = mock_snap.clone();
-                }
-                let _ = app.emit("lcu-update", &mock_snap);
-                tokio::time::sleep(Duration::from_millis(2000)).await;
-                continue;
-            }
-
             // Sprawdź aktualne poświadczenia lub wyszukaj proces LeagueClientUx
             let mut creds_opt = state.credentials.read().await.clone();
             if creds_opt.is_none() {
@@ -1015,7 +908,6 @@ pub fn spawn_lcu_watcher(app: AppHandle, state: Arc<SharedLcuState>) {
             let Some(creds) = creds_opt else {
                 let disconnected = LcuSnapshot {
                     connected: false,
-                    is_mock: false,
                     phase: "Disconnected".to_string(),
                     queue_id: None,
                     current_summoner: None,
@@ -1139,7 +1031,6 @@ pub fn spawn_lcu_watcher(app: AppHandle, state: Arc<SharedLcuState>) {
 
             let next_snapshot = LcuSnapshot {
                 connected: true,
-                is_mock: false,
                 phase: phase.clone(),
                 queue_id,
                 current_summoner,

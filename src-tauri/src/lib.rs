@@ -1,8 +1,8 @@
 pub mod lcu;
 
 use lcu::{
-    build_mock_snapshot, resolve_riot_id_via_lcu, spawn_lcu_watcher, start_matchmaking_via_lcu,
-    LcuSnapshot, ResolvedRiotAccount, SharedLcuState,
+    resolve_riot_id_via_lcu, spawn_lcu_watcher, start_matchmaking_via_lcu, LcuSnapshot,
+    ResolvedRiotAccount, SharedLcuState,
 };
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -49,19 +49,6 @@ async fn lookup_riot_id(
     game_name: String,
     tag_line: String,
 ) -> Result<ResolvedRiotAccount, String> {
-    if state.mock_override.read().await.is_some() {
-        let slug = format!(
-            "mock-puuid-{}-{}",
-            game_name.trim().to_lowercase().replace(' ', "-"),
-            tag_line.trim().trim_start_matches('#').to_lowercase()
-        );
-        return Ok(ResolvedRiotAccount {
-            puuid: slug,
-            game_name: game_name.trim().to_string(),
-            tag_line: tag_line.trim().trim_start_matches('#').to_uppercase(),
-        });
-    }
-
     resolve_riot_id_via_lcu(&state, &game_name, &tag_line).await
 }
 
@@ -86,34 +73,7 @@ async fn start_lcu_matchmaking(
     state: State<'_, Arc<SharedLcuState>>,
     queue_id: Option<i32>,
 ) -> Result<String, String> {
-    if state.mock_override.read().await.is_some() {
-        return Ok(format!(
-            "Symulacja: uruchomiono szukanie meczu (queueId: {}).",
-            queue_id.unwrap_or(420)
-        ));
-    }
     start_matchmaking_via_lcu(&state, queue_id).await
-}
-
-#[tauri::command]
-async fn toggle_mock_lobby(
-    app: AppHandle,
-    state: State<'_, Arc<SharedLcuState>>,
-    enable: bool,
-) -> Result<LcuSnapshot, String> {
-    if enable {
-        let snap = build_mock_snapshot();
-        *state.mock_override.write().await = Some(snap.clone());
-        *state.snapshot.write().await = snap.clone();
-        let _ = app.emit("lcu-update", &snap);
-        Ok(snap)
-    } else {
-        *state.mock_override.write().await = None;
-        let disconnected = LcuSnapshot::default();
-        *state.snapshot.write().await = disconnected.clone();
-        let _ = app.emit("lcu-update", &disconnected);
-        Ok(disconnected)
-    }
 }
 
 #[tauri::command]
@@ -239,19 +199,12 @@ pub fn run() {
             // 2. Ikona i menu w zasobniku systemowym (System Tray)
             let open_item =
                 MenuItem::with_id(app, "open", "Otwórz Squad Hub (Alt+I)", true, None::<&str>)?;
-            let mock_item = MenuItem::with_id(
-                app,
-                "mock",
-                "Symuluj Champ Select (Test)",
-                true,
-                None::<&str>,
-            )?;
             let quit_item =
-                MenuItem::with_id(app, "quit", "Zamknij całkowicie", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&open_item, &mock_item, &quit_item])?;
+                MenuItem::with_id(app, "quit", "Zamknij", true, None::<&str>)?;
+            let tray_menu = Menu::with_items(app, &[&open_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
-                .tooltip("Squad Hub — Ekipa LoL (Alt+I)")
+                .tooltip("Squad Hub (Alt+I)")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false);
 
@@ -259,7 +212,6 @@ pub fn run() {
                 tray_builder = tray_builder.icon(default_icon.clone());
             }
 
-            let lcu_for_menu = lcu_for_setup.clone();
             let _tray = tray_builder
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
@@ -273,17 +225,6 @@ pub fn run() {
                 })
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "open" => show_and_focus_main(app),
-                    "mock" => {
-                        let app_clone = app.clone();
-                        let state_clone = lcu_for_menu.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let snap = build_mock_snapshot();
-                            *state_clone.mock_override.write().await = Some(snap.clone());
-                            *state_clone.snapshot.write().await = snap.clone();
-                            let _ = app_clone.emit("lcu-update", &snap);
-                            show_and_focus_main(&app_clone);
-                        });
-                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -299,7 +240,6 @@ pub fn run() {
             lookup_riot_id,
             lcu_get,
             start_lcu_matchmaking,
-            toggle_mock_lobby,
             show_alert_overlay,
             hide_alert_overlay,
             get_overlay_payload,
@@ -309,5 +249,5 @@ pub fn run() {
             send_discord_webhook
         ])
         .run(tauri::generate_context!())
-        .expect("Błąd podczas uruchamiania aplikacji IntLista");
+        .expect("Błąd uruchamiania Squad Hub");
 }

@@ -44,8 +44,10 @@ interface LeaderboardViewProps {
   intListPlayers: TrackedPlayer[];
   lcuConnected: boolean;
   syncingAll: boolean;
+  isCloudReady?: boolean;
   onSyncAll: () => void;
   onGoToProfiles: () => void;
+  onGoToSettings?: () => void;
   onSelectMember: (memberId: string) => void;
   snipeTargetMemberId?: string | null;
   onToggleSnipe?: (member: SquadMember) => void;
@@ -63,8 +65,10 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   intListPlayers,
   lcuConnected,
   syncingAll,
+  isCloudReady = true,
   onSyncAll,
   onGoToProfiles,
+  onGoToSettings,
   onSelectMember,
   snipeTargetMemberId,
   onToggleSnipe,
@@ -194,19 +198,29 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       <div className="surface-card p-12 text-center space-y-4">
         <div className="space-y-1.5 max-w-md mx-auto">
           <h2 className="text-base font-semibold text-zinc-100">
-            Witajcie w Squad Hubie
+            Brak profili
           </h2>
           <p className="text-xs text-zinc-500 leading-relaxed">
-            Załóż pierwszy profil i podepnij swoje konta League of Legends, aby uruchomić wspólny ranking, wykres LP i historię gier.
+            Dodaj profil lub wklej Kod Ekipy w Ustawieniach.
           </p>
         </div>
-        <button
-          onClick={onGoToProfiles}
-          className="btn-primary-sleek px-4 py-2 font-medium text-xs inline-flex items-center gap-1.5"
-        >
-          <span>Załóż profil i podepnij konta</span>
-          <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-        </button>
+        <div className="flex items-center justify-center gap-2 flex-wrap">
+          <button
+            onClick={onGoToProfiles}
+            className="btn-primary-sleek px-4 py-2 font-medium text-xs inline-flex items-center gap-1.5"
+          >
+            <span>Dodaj profil</span>
+            <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </button>
+          {!isCloudReady && onGoToSettings && (
+            <button
+              onClick={onGoToSettings}
+              className="btn-secondary-sleek px-4 py-2 font-medium text-xs"
+            >
+              Kod ekipy
+            </button>
+          )}
+        </div>
       </div>
     );
   }

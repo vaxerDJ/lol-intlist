@@ -1,9 +1,8 @@
 import React from "react";
-import { Crosshair, Loader2, Play, Radio, X } from "lucide-react";
+import { Crosshair, Radio, X } from "lucide-react";
 import {
   LiveStatus,
   QueueSnipeConfig,
-  QueueSnipeStatus,
   RiotAccount,
   SquadData,
   SquadMember,
@@ -18,7 +17,6 @@ interface QueueSniperCardProps {
   activeMemberId: string;
   lcuConnected: boolean;
   snipeConfig: QueueSnipeConfig | null;
-  snipeStatus: QueueSnipeStatus;
   onArmSnipe: (
     member: SquadMember,
     options?: Partial<
@@ -37,7 +35,6 @@ interface QueueSniperCardProps {
     >
   ) => void;
   onCancelSnipe: () => void;
-  onTestSnipeNow: () => void;
   onSelectMember: (memberId: string) => void;
 }
 
@@ -112,11 +109,9 @@ export const QueueSniperCard: React.FC<QueueSniperCardProps> = ({
   activeMemberId,
   lcuConnected,
   snipeConfig,
-  snipeStatus,
   onArmSnipe,
   onUpdateOptions,
   onCancelSnipe,
-  onTestSnipeNow,
   onSelectMember,
 }) => {
   const membersWithBest = squad.members
@@ -167,33 +162,25 @@ export const QueueSniperCard: React.FC<QueueSniperCardProps> = ({
           >
             <Crosshair className="w-4 h-4" strokeWidth={1.5} />
           </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-[14px] font-semibold text-zinc-100">
-                Snajper kolejki (Auto-Q)
-              </h2>
-              {snipeConfig ? (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/35 text-[11px] font-medium text-indigo-200">
-                  <Radio className="w-3 h-3 animate-pulse" strokeWidth={1.5} />
-                  Uzbrojony na: {snipeConfig.targetNickname}
-                </span>
-              ) : (
-                <span className="text-[11px] text-zinc-500">Gotowy</span>
-              )}
-            </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Wybierz osobę z ekipy — gdy tylko kliknie „Znajdź Mecz” w LoL, aplikacja automatycznie wrzuci Cię do tej samej kolejki.
-            </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">
-              Cel musi mieć włączonego Squad Huba (LCU), aby na żywo przesłać moment wejścia w Q.
-            </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-[14px] font-semibold text-zinc-100">
+              Snajper kolejki
+            </h2>
+            {snipeConfig ? (
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/35 text-[11px] font-medium text-indigo-200">
+                <Radio className="w-3 h-3 animate-pulse" strokeWidth={1.5} />
+                Uzbrojony na: {snipeConfig.targetNickname}
+              </span>
+            ) : (
+              <span className="text-[11px] text-zinc-500">Gotowy</span>
+            )}
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           {!lcuConnected && (
             <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
-              Włącz LoL, aby odpalić Q lokalnie
+              LoL offline
             </span>
           )}
           {snipeConfig && (
@@ -242,7 +229,7 @@ export const QueueSniperCard: React.FC<QueueSniperCardProps> = ({
                 }
                 className="rounded border-white/20 bg-[#09090B] accent-indigo-500"
               />
-              <span>Dopasuj tryb (SoloQ/Flex/ARAM)</span>
+              <span>Dopasuj tryb</span>
             </label>
 
             <label className="flex items-center gap-1.5 text-zinc-300 cursor-pointer">
@@ -257,28 +244,13 @@ export const QueueSniperCard: React.FC<QueueSniperCardProps> = ({
               <span>Ponów po dodge&apos;u</span>
             </label>
           </div>
-
-          <button
-            type="button"
-            onClick={onTestSnipeNow}
-            disabled={snipeStatus.state === "FIRING"}
-            className="btn-secondary-sleek px-3 py-1.5 text-[11px] font-medium inline-flex items-center gap-1.5 disabled:opacity-40"
-            title="Przetestuj natychmiastowe odpalenie kolejki w Twoim LoL-u"
-          >
-            {snipeStatus.state === "FIRING" ? (
-              <Loader2 className="w-3 h-3 animate-spin" strokeWidth={1.5} />
-            ) : (
-              <Play className="w-3 h-3 text-indigo-300" strokeWidth={1.5} />
-            )}
-            <span>Testuj odpalenie Q</span>
-          </button>
         </div>
       )}
 
       {/* Lista graczy do snajpienia */}
       {membersWithBest.length === 0 ? (
         <div className="p-6 text-center text-xs text-zinc-500">
-          Brak profili ekipy. Dodaj profile w zakładce „Konta”.
+          Brak profili.
         </div>
       ) : (
         <div className="divide-y divide-white/[0.05]">
@@ -377,7 +349,7 @@ export const QueueSniperCard: React.FC<QueueSniperCardProps> = ({
                   >
                     <Crosshair className="w-3.5 h-3.5" strokeWidth={1.5} />
                     <span>
-                      {isTarget ? "Cel namierzony · Anuluj" : "Snajpuj w Q"}
+                      {isTarget ? "Anuluj snajp" : "Snajpuj w Q"}
                     </span>
                   </button>
                 </div>

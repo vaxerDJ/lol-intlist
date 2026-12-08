@@ -38,7 +38,6 @@ export interface LobbyParticipant {
 
 export interface LcuSnapshot {
   connected: boolean;
-  isMock: boolean;
   phase: string;
   queueId: number | null;
   currentSummoner: string | null;

@@ -15,7 +15,6 @@ interface LiveLobbyViewProps {
   lcu: LcuSnapshot;
   players: TrackedPlayer[];
   onQuickAdd: (target: PrefillTarget | null) => void;
-  onToggleMock: () => void;
 }
 
 function findTrackedMatch(
@@ -34,7 +33,6 @@ export const LiveLobbyView: React.FC<LiveLobbyViewProps> = ({
   lcu,
   players,
   onQuickAdd,
-  onToggleMock,
 }) => {
   const activePlayers = lcu.lobbyPlayers.filter((p) => !p.isSelf);
   const flaggedInLobby = activePlayers
@@ -180,24 +178,9 @@ export const LiveLobbyView: React.FC<LiveLobbyViewProps> = ({
 
       {/* Twoje obecne lobby */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
-              Twoje lokalne lobby
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Automatyczny skan Twojego Champ Selectu w tle obok Reveala.
-            </p>
-          </div>
-          {activePlayers.length === 0 && (
-            <button
-              onClick={onToggleMock}
-              className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium"
-            >
-              Przetestuj na przykładowym lobby
-            </button>
-          )}
-        </div>
+        <h2 className="text-sm font-semibold text-zinc-100">
+          Champ Select
+        </h2>
 
         {activePlayers.length > 0 ? (
           <div className="space-y-2">
@@ -205,7 +188,7 @@ export const LiveLobbyView: React.FC<LiveLobbyViewProps> = ({
           </div>
         ) : (
           <div className="surface-card p-6 text-center text-xs text-zinc-500">
-            Oczekiwanie na wejście do Champ Selectu w League of Legends.
+            Nie jesteś w Champ Select.
           </div>
         )}
       </section>
@@ -213,14 +196,9 @@ export const LiveLobbyView: React.FC<LiveLobbyViewProps> = ({
       {/* Ostatni mecz */}
       {lcu.recentPlayers.length > 0 && (
         <section className="space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
-              Gracze z ostatniego meczu
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Dodaj notatkę jednym kliknięciem bez ręcznego wpisywania nicku.
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold text-zinc-100">
+            Ostatni mecz
+          </h2>
           <div className="space-y-1.5">
             {lcu.recentPlayers.map(renderParticipantRow)}
           </div>

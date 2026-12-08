@@ -118,14 +118,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     <div className="space-y-5">
       {/* Nagłówek + przycisk Nowy profil */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">
-            Profile ekipy
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Wybierz siebie lub znajomego — każdy profil używa teraz pełnego widoku LoL.
-          </p>
-        </div>
+        <h1 className="text-lg font-semibold tracking-tight text-white">
+          Profile
+        </h1>
 
         <button
           onClick={() => setShowCreateForm(!showCreateForm)}
@@ -192,7 +187,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           className="surface-card p-5 space-y-4"
         >
           <h3 className="text-sm font-semibold text-zinc-100">
-            Nowy profil członka ekipy
+            Nowy profil
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

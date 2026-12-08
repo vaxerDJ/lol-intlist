@@ -159,14 +159,9 @@ export const BulkImportView: React.FC<BulkImportViewProps> = ({
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">
-            Import z tekstu
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Wklej dotychczasową listę graczy (jedna osoba w wierszu).
-          </p>
-        </div>
+        <h1 className="text-lg font-semibold tracking-tight text-white">
+          Import z tekstu
+        </h1>
         <button
           onClick={onDone}
           className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
@@ -180,7 +175,7 @@ export const BulkImportView: React.FC<BulkImportViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-[11px] text-zinc-500 mb-1">
-              Domyślny TAG (jeśli brakuje #TAG)
+              Domyślny TAG
             </label>
             <input
               type="text"
@@ -206,13 +201,13 @@ export const BulkImportView: React.FC<BulkImportViewProps> = ({
 
         <div>
           <label className="block text-[11px] text-zinc-500 mb-1.5">
-            Lista (np. „Nick#EUNE - powód”)
+            Lista (Nick#TAG - powód)
           </label>
           <textarea
             rows={7}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
-            placeholder={`YasuoGod#EUNE - dodge, robi 0/12 jak nie dostanie ganka\nDiscoNunu#EUNE | TROLL | ghost cleanse w lobby`}
+            placeholder={`Nick#EUNE - powód\nInnyNick#EUW | TROLL | powód`}
             className="w-full p-3.5 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-indigo-400/40 focus:outline-none text-xs text-zinc-100 font-num leading-relaxed"
           />
         </div>

@@ -7,112 +7,22 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-const BROWSER_MOCK_SNAPSHOT: LcuSnapshot = {
-  connected: true,
-  isMock: true,
-  phase: "ChampSelect",
-  queueId: 420,
-  currentSummoner: "TwojeKonto#EUNE",
-  currentPuuid: "mock-self-puuid",
-  region: "EUNE",
-  lobbyPlayers: [
-    {
-      puuid: "mock-puuid-inter-001",
-      gameName: "ReformedMid99",
-      tagLine: "EUNE",
-      championId: 157,
-      team: "ALLY",
-      assignedPosition: "MIDDLE",
-      isSelf: false,
-    },
-    {
-      puuid: "mock-puuid-disco-002",
-      gameName: "SnowballTaxi",
-      tagLine: "EUNE",
-      championId: 20,
-      team: "ALLY",
-      assignedPosition: "JUNGLE",
-      isSelf: false,
-    },
-    {
-      puuid: "mock-puuid-clean-003",
-      gameName: "KrakowskiSupport",
-      tagLine: "PL1",
-      championId: 412,
-      team: "ALLY",
-      assignedPosition: "UTILITY",
-      isSelf: false,
-    },
-    {
-      puuid: "mock-puuid-clean-004",
-      gameName: "TopIslandEnjoyer",
-      tagLine: "EUNE",
-      championId: 266,
-      team: "ALLY",
-      assignedPosition: "TOP",
-      isSelf: false,
-    },
-  ],
-  recentPlayers: [
-    {
-      puuid: "mock-puuid-lastgame-01",
-      gameName: "Draven1v9God",
-      tagLine: "EUNE",
-      championId: 119,
-      team: "ALLY",
-      assignedPosition: "BOTTOM",
-      isSelf: false,
-    },
-    {
-      puuid: "mock-puuid-lastgame-02",
-      gameName: "AFK Fountain",
-      tagLine: "EUW",
-      championId: 350,
-      team: "ALLY",
-      assignedPosition: "UTILITY",
-      isSelf: false,
-    },
-    {
-      puuid: "mock-puuid-enemy-01",
-      gameName: "TiltedRivenOTP",
-      tagLine: "EUNE",
-      championId: 92,
-      team: "ENEMY",
-      assignedPosition: "TOP",
-      isSelf: false,
-    },
-    {
-      puuid: "mock-puuid-enemy-02",
-      gameName: "ShacoMindset",
-      tagLine: "EUNE",
-      championId: 35,
-      team: "ENEMY",
-      assignedPosition: "JUNGLE",
-      isSelf: false,
-    },
-  ],
-};
-
 const EMPTY_SNAPSHOT: LcuSnapshot = {
   connected: false,
-  isMock: false,
   phase: "Disconnected",
   queueId: null,
   currentSummoner: null,
   currentPuuid: null,
   region: "EUNE",
   lobbyPlayers: [],
-  recentPlayers: BROWSER_MOCK_SNAPSHOT.recentPlayers,
+  recentPlayers: [],
 };
-
-let browserMockActive = false;
-const browserListeners = new Set<(snap: LcuSnapshot) => void>();
 
 export async function getLcuSnapshot(): Promise<LcuSnapshot> {
   if (isTauriRuntime()) {
     return invoke<LcuSnapshot>("get_lcu_snapshot");
   }
-  return browserMockActive ? BROWSER_MOCK_SNAPSHOT : EMPTY_SNAPSHOT;
+  return EMPTY_SNAPSHOT;
 }
 
 export async function subscribeLcuUpdates(
@@ -121,20 +31,7 @@ export async function subscribeLcuUpdates(
   if (isTauriRuntime()) {
     return listen<LcuSnapshot>("lcu-update", (ev) => cb(ev.payload));
   }
-  browserListeners.add(cb);
-  return () => {
-    browserListeners.delete(cb);
-  };
-}
-
-export async function toggleMockLobby(enable: boolean): Promise<LcuSnapshot> {
-  if (isTauriRuntime()) {
-    return invoke<LcuSnapshot>("toggle_mock_lobby", { enable });
-  }
-  browserMockActive = enable;
-  const next = enable ? BROWSER_MOCK_SNAPSHOT : EMPTY_SNAPSHOT;
-  browserListeners.forEach((fn) => fn(next));
-  return next;
+  return () => {};
 }
 
 export async function lookupRiotId(
@@ -171,7 +68,7 @@ export async function startLcuMatchmaking(
       queueId: queueId ?? null,
     });
   }
-  return `Tryb podglądu (przeglądarka): uruchomiono szukanie meczu (queueId: ${queueId ?? 420}). W aplikacji .exe automatycznie klika „Znajdź mecz” w LoL.`;
+  throw new Error("Wymagana aplikacja desktopowa z uruchomionym LoL.");
 }
 
 export async function showAlertOverlay(payload: OverlayAlertPayload): Promise<void> {

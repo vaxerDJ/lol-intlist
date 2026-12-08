@@ -11,7 +11,7 @@ import {
 import { sendDiscordNotification } from "./tauriBridge";
 
 const SETTINGS_STORAGE_KEY = "intlista_settings_v1";
-const DEMO_PLAYERS_STORAGE_KEY = "intlista_demo_players_v1";
+const LOCAL_PLAYERS_STORAGE_KEY = "intlista_local_players_v1";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   authorName: "",
@@ -71,106 +71,22 @@ export function getSupabaseClient(settings: AppSettings): SupabaseClient | null 
 }
 
 // ============================================================================
-// Demo / Offline Fallback (działa od razu przed podpięciem Supabase!)
+// Lokalny zapis offline (localStorage przed podłączeniem Supabase)
 // ============================================================================
 
-const INITIAL_DEMO_PLAYERS: TrackedPlayer[] = [
-  {
-    id: "demo-1",
-    puuid: "mock-puuid-inter-001",
-    game_name: "xXxYasuo0_12",
-    tag_line: "EUNE",
-    region: "EUNE",
-    previous_aliases: ["MidOrSprint#EUNE"],
-    encounters_count: 3,
-    last_seen_at: new Date(Date.now() - 86400000 * 4).toISOString(),
-    created_at: new Date(Date.now() - 86400000 * 19).toISOString(),
-    notes: [
-      {
-        id: "demo-note-1",
-        player_id: "demo-1",
-        tag: "DODGE",
-        severity: 3,
-        reason: "Zrobił 0/14 na Yasuo przed 15 minutą bo jungler nie oddał mu drugiego blue. Gwarantowane -25 LP, uciekać z lobby!",
-        champion_played: "Yasuo",
-        added_by: "Marek",
-        created_at: new Date(Date.now() - 86400000 * 19).toISOString(),
-      },
-      {
-        id: "demo-note-2",
-        player_id: "demo-1",
-        tag: "INT",
-        severity: 3,
-        reason: "Spotkany drugi raz — sprzedał itemy pod AP Rabadona w wygranej grze.",
-        champion_played: "Yone",
-        added_by: "Kuba",
-        created_at: new Date(Date.now() - 86400000 * 4).toISOString(),
-      },
-    ],
-  },
-  {
-    id: "demo-2",
-    puuid: "mock-puuid-disco-002",
-    game_name: "SnowballTaxi",
-    tag_line: "EUNE",
-    region: "EUNE",
-    previous_aliases: [],
-    encounters_count: 1,
-    last_seen_at: new Date(Date.now() - 86400000 * 7).toISOString(),
-    created_at: new Date(Date.now() - 86400000 * 7).toISOString(),
-    notes: [
-      {
-        id: "demo-note-3",
-        player_id: "demo-2",
-        tag: "TROLL",
-        severity: 2,
-        reason: "Bierze Ghost/Cleanse w lobby jeśli ktoś zbanuje mu Shaco, wymusza dodge'a.",
-        champion_played: "Nunu & Willump",
-        added_by: "Tomek",
-        created_at: new Date(Date.now() - 86400000 * 7).toISOString(),
-      },
-    ],
-  },
-  {
-    id: "demo-3",
-    puuid: "mock-puuid-enemy-01",
-    game_name: "TiltedRivenOTP",
-    tag_line: "EUNE",
-    region: "EUNE",
-    previous_aliases: [],
-    encounters_count: 2,
-    last_seen_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    created_at: new Date(Date.now() - 86400000 * 10).toISOString(),
-    notes: [
-      {
-        id: "demo-note-4",
-        player_id: "demo-3",
-        tag: "INFO",
-        severity: 1,
-        reason: "Jak jest w enemy: zróbcie mu 1 ganka przed 4 min — od razu pisze 'open top' i idzie AFK pod wieżą.",
-        champion_played: "Riven",
-        added_by: "Marek",
-        created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-      },
-    ],
-  },
-];
-
-function loadDemoPlayers(): TrackedPlayer[] {
+function loadLocalPlayers(): TrackedPlayer[] {
   try {
-    const raw = localStorage.getItem(DEMO_PLAYERS_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(DEMO_PLAYERS_STORAGE_KEY, JSON.stringify(INITIAL_DEMO_PLAYERS));
-      return INITIAL_DEMO_PLAYERS;
-    }
-    return JSON.parse(raw) as TrackedPlayer[];
+    const raw = localStorage.getItem(LOCAL_PLAYERS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TrackedPlayer[]) : [];
   } catch {
-    return INITIAL_DEMO_PLAYERS;
+    return [];
   }
 }
 
-function saveDemoPlayers(list: TrackedPlayer[]): void {
-  localStorage.setItem(DEMO_PLAYERS_STORAGE_KEY, JSON.stringify(list));
+function saveLocalPlayers(list: TrackedPlayer[]): void {
+  localStorage.setItem(LOCAL_PLAYERS_STORAGE_KEY, JSON.stringify(list));
 }
 
 // ============================================================================
@@ -180,7 +96,7 @@ function saveDemoPlayers(list: TrackedPlayer[]): void {
 export async function fetchTrackedPlayers(settings: AppSettings): Promise<TrackedPlayer[]> {
   const client = getSupabaseClient(settings);
   if (!client) {
-    return loadDemoPlayers();
+    return loadLocalPlayers();
   }
 
   const { data, error } = await client
@@ -246,9 +162,8 @@ export async function addPlayerAndNote(
     }
     notifyTeamBroadcast();
   } else {
-    // Tryb Demo (localStorage)
-    const demo = loadDemoPlayers();
-    let target = demo.find(
+    const localList = loadLocalPlayers();
+    let target = localList.find(
       (p) =>
         (cleanPuuid && p.puuid === cleanPuuid) ||
         (p.game_name.toLowerCase() === cleanName.toLowerCase() &&
@@ -280,7 +195,7 @@ export async function addPlayerAndNote(
         created_at: nowIso,
         notes: [newNote],
       };
-      demo.unshift(target);
+      localList.unshift(target);
     } else {
       const oldAlias = `${target.game_name}#${target.tag_line}`;
       if (
@@ -297,7 +212,7 @@ export async function addPlayerAndNote(
       target.last_seen_at = nowIso;
       target.notes.unshift(newNote);
     }
-    saveDemoPlayers(demo);
+    saveLocalPlayers(localList);
   }
 
   // Opcjonalne powiadomienie na Discorda ekipy przez Webhook
@@ -359,12 +274,12 @@ export async function deleteNoteById(
     return;
   }
 
-  const demo = loadDemoPlayers()
+  const localList = loadLocalPlayers()
     .map((p) =>
       p.id === playerId ? { ...p, notes: p.notes.filter((n) => n.id !== noteId) } : p
     )
     .filter((p) => p.notes.length > 0);
-  saveDemoPlayers(demo);
+  saveLocalPlayers(localList);
 }
 
 export async function checkLobbyAgainstDatabase(
@@ -418,8 +333,7 @@ export async function checkLobbyAgainstDatabase(
     });
   }
 
-  // Tryb Demo (localStorage) — również prezentuje wykrywanie zmiany nicku po PUUID!
-  const demo = loadDemoPlayers();
+  const localList = loadLocalPlayers();
   let mutated = false;
   const results: Array<{
     participant: LobbyParticipant;
@@ -428,7 +342,7 @@ export async function checkLobbyAgainstDatabase(
   }> = [];
 
   for (const part of candidates) {
-    const rec = demo.find(
+    const rec = localList.find(
       (r) =>
         (part.puuid && r.puuid === part.puuid) ||
         (r.game_name.toLowerCase() === part.gameName.toLowerCase() &&
@@ -459,7 +373,7 @@ export async function checkLobbyAgainstDatabase(
   }
 
   if (mutated) {
-    saveDemoPlayers(demo);
+    saveLocalPlayers(localList);
   }
 
   return results;
