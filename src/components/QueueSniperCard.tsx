@@ -8,9 +8,10 @@ import {
   SquadData,
   SquadMember,
 } from "../types";
-import { getMemberAvatarUrl } from "../lib/champions";
+import { getMemberAvatarCandidates } from "../lib/champions";
 import { formatRankShort, tierStyle, timeAgo } from "../lib/ranks";
 import { RoleIcon } from "./RoleIcon";
+import { SmartImg } from "./SmartImg";
 
 interface QueueSniperCardProps {
   squad: SquadData;
@@ -303,10 +304,9 @@ export const QueueSniperCard: React.FC<QueueSniperCardProps> = ({
                     onClick={() => onSelectMember(member.id)}
                     className="flex items-center gap-3 min-w-0 cursor-pointer"
                   >
-                    <img
-                      src={getMemberAvatarUrl(member, accounts)}
-                      alt=""
-                      className="w-9 h-9 rounded-lg ring-1 ring-white/10 object-cover bg-zinc-900 shrink-0"
+                    <SmartImg
+                      candidates={getMemberAvatarCandidates(member, accounts)}
+                      className="w-9 h-9 rounded-lg ring-1 ring-white/10 object-cover object-top bg-zinc-900 shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">

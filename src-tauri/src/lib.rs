@@ -78,9 +78,7 @@ async fn lcu_get(state: State<'_, Arc<SharedLcuState>>, path: String) -> Result<
         .clone()
         .ok_or_else(|| "Klient League of Legends nie jest uruchomiony.".to_string())?;
 
-    lcu::lcu_get_json(&state.http_lcu, creds.lcu_port, &creds.lcu_token, &path)
-        .await
-        .ok_or_else(|| format!("LCU nie zwróciło danych dla {}", path))
+    lcu::lcu_get_json_detailed(&state.http_lcu, creds.lcu_port, &creds.lcu_token, &path).await
 }
 
 #[tauri::command]

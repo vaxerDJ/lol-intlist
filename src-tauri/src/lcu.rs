@@ -146,26 +146,85 @@ async fn read_league_commandline() -> Option<String> {
         .map(|s| s.trim().to_string())
 }
 
+fn parse_lockfile_content(content: &str) -> Option<ClientCredentials> {
+    let parts: Vec<&str> = content.trim().split(':').collect();
+    if parts.len() >= 4 {
+        if let Ok(port) = parts[2].parse::<u16>() {
+            return Some(ClientCredentials {
+                lcu_port: port,
+                lcu_token: parts[3].to_string(),
+                riot_port: None,
+                riot_token: None,
+            });
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+async fn read_league_lockfile_from_process_path() -> Option<ClientCredentials> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+    let output = tokio::process::Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "(Get-Process LeagueClientUx -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path)",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .await
+        .ok()?;
+
+    let exe_path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if exe_path.is_empty() {
+        return None;
+    }
+
+    let lock_path = std::path::Path::new(&exe_path).parent()?.join("lockfile");
+    let content = std::fs::read_to_string(lock_path).ok()?;
+    parse_lockfile_content(&content)
+}
+
+#[cfg(not(target_os = "windows"))]
+async fn read_league_lockfile_from_process_path() -> Option<ClientCredentials> {
+    None
+}
+
 fn try_read_lockfile_fallback() -> Option<ClientCredentials> {
-    let candidates = [
-        r"C:\Riot Games\League of Legends\lockfile",
-        r"D:\Riot Games\League of Legends\lockfile",
-        r"E:\Riot Games\League of Legends\lockfile",
-        "/Applications/League of Legends.app/Contents/LoL/lockfile",
+    let mut candidates: Vec<std::path::PathBuf> = vec![
+        std::path::PathBuf::from(r"C:\Riot Games\League of Legends\lockfile"),
+        std::path::PathBuf::from(r"D:\Riot Games\League of Legends\lockfile"),
+        std::path::PathBuf::from(r"E:\Riot Games\League of Legends\lockfile"),
+        std::path::PathBuf::from(r"F:\Riot Games\League of Legends\lockfile"),
+        std::path::PathBuf::from(r"G:\Riot Games\League of Legends\lockfile"),
+        std::path::PathBuf::from(r"C:\Program Files\Riot Games\League of Legends\lockfile"),
+        std::path::PathBuf::from(r"C:\Program Files (x86)\Riot Games\League of Legends\lockfile"),
+        std::path::PathBuf::from("/Applications/League of Legends.app/Contents/LoL/lockfile"),
     ];
 
-    for path in candidates {
-        if let Ok(content) = std::fs::read_to_string(path) {
-            let parts: Vec<&str> = content.trim().split(':').collect();
-            if parts.len() >= 4 {
-                if let Ok(port) = parts[2].parse::<u16>() {
-                    return Some(ClientCredentials {
-                        lcu_port: port,
-                        lcu_token: parts[3].to_string(),
-                        riot_port: None,
-                        riot_token: None,
-                    });
+    #[cfg(target_os = "windows")]
+    {
+        let meta_path = r"C:\ProgramData\Riot Games\Metadata\league_of_legends.live\league_of_legends.live.product_settings.yaml";
+        if let Ok(yaml_text) = std::fs::read_to_string(meta_path) {
+            for line in yaml_text.lines() {
+                let trimmed = line.trim();
+                if let Some(rest) = trimmed.strip_prefix("product_install_full_path:") {
+                    let install_dir = rest.trim().trim_matches('"').trim_matches('\'').trim();
+                    if !install_dir.is_empty() {
+                        candidates.insert(0, std::path::Path::new(install_dir).join("lockfile"));
+                    }
                 }
+            }
+        }
+    }
+
+    for path in candidates {
+        if let Ok(content) = std::fs::read_to_string(&path) {
+            if let Some(creds) = parse_lockfile_content(&content) {
+                return Some(creds);
             }
         }
     }
@@ -187,22 +246,41 @@ pub async fn discover_credentials() -> Option<ClientCredentials> {
         });
     }
 
+    if let Some(creds) = read_league_lockfile_from_process_path().await {
+        return Some(creds);
+    }
+
     try_read_lockfile_fallback()
 }
 
-pub async fn lcu_get_json(client: &Client, port: u16, token: &str, path: &str) -> Option<Value> {
+pub async fn lcu_get_json_detailed(
+    client: &Client,
+    port: u16,
+    token: &str,
+    path: &str,
+) -> Result<Value, String> {
     let url = format!("https://127.0.0.1:{}{}", port, path);
     let resp = client
         .get(&url)
         .basic_auth("riot", Some(token))
         .send()
         .await
-        .ok()?;
+        .map_err(|e| format!("Błąd połączenia z LCU dla {}: {}", path, e))?;
 
-    if !resp.status().is_success() {
-        return None;
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        let snippet: String = body.chars().take(180).collect();
+        return Err(format!("LCU HTTP {} dla {}: {}", status, path, snippet));
     }
-    resp.json::<Value>().await.ok()
+
+    resp.json::<Value>()
+        .await
+        .map_err(|e| format!("Nieprawidłowy JSON z LCU dla {}: {}", path, e))
+}
+
+pub async fn lcu_get_json(client: &Client, port: u16, token: &str, path: &str) -> Option<Value> {
+    lcu_get_json_detailed(client, port, token, path).await.ok()
 }
 
 pub async fn lcu_post_empty(
@@ -660,6 +738,52 @@ async fn collect_eog_players(
     out
 }
 
+fn extract_resolved_account(
+    val: &Value,
+    fallback_name: &str,
+    fallback_tag: &str,
+) -> Option<ResolvedRiotAccount> {
+    let puuid = val
+        .get("puuid")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+
+    if puuid.is_empty() || puuid.chars().all(|c| c == '0' || c == '-') {
+        return None;
+    }
+
+    let resolved_name = val
+        .get("gameName")
+        .or_else(|| val.pointer("/alias/gameName"))
+        .or_else(|| val.pointer("/alias/game_name"))
+        .or_else(|| val.get("game_name"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(fallback_name)
+        .to_string();
+
+    let resolved_tag = val
+        .get("tagLine")
+        .or_else(|| val.pointer("/alias/tagLine"))
+        .or_else(|| val.pointer("/alias/tag_line"))
+        .or_else(|| val.get("gameTag"))
+        .or_else(|| val.get("tag_line"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(fallback_tag)
+        .to_uppercase();
+
+    Some(ResolvedRiotAccount {
+        puuid,
+        game_name: resolved_name,
+        tag_line: resolved_tag,
+    })
+}
+
 pub async fn resolve_riot_id_via_lcu(
     state: &SharedLcuState,
     game_name: &str,
@@ -673,47 +797,102 @@ pub async fn resolve_riot_id_via_lcu(
 
     let clean_name = game_name.trim();
     let clean_tag = tag_line.trim().trim_start_matches('#');
+    let clean_name_lower = clean_name.to_lowercase();
+    let clean_tag_lower = clean_tag.to_lowercase();
 
-    let path = format!(
-        "/lol-summoner/v1/alias/lookup?gameName={}&tagLine={}",
-        urlencoding::encode(clean_name),
-        urlencoding::encode(clean_tag)
-    );
-
-    let val = lcu_get_json(&state.http_lcu, creds.lcu_port, &creds.lcu_token, &path)
-        .await
-        .ok_or_else(|| format!("Nie znaleziono gracza {}#{} w LCU.", clean_name, clean_tag))?;
-
-    let puuid = val
-        .get("puuid")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .trim()
-        .to_string();
-
-    if puuid.is_empty() {
-        return Err("LCU nie zwróciło identyfikatora PUUID dla podanego Riot ID.".to_string());
+    // 1. Sprawdź aktualnie zalogowanego summonera
+    if let Some(me) = lcu_get_json(
+        &state.http_lcu,
+        creds.lcu_port,
+        &creds.lcu_token,
+        "/lol-summoner/v1/current-summoner",
+    )
+    .await
+    {
+        if let Some(resolved) = extract_resolved_account(&me, clean_name, clean_tag) {
+            if resolved.game_name.to_lowercase() == clean_name_lower
+                && resolved.tag_line.to_lowercase() == clean_tag_lower
+            {
+                return Ok(resolved);
+            }
+        }
     }
 
-    let resolved_name = val
-        .get("gameName")
-        .or_else(|| val.pointer("/alias/gameName"))
-        .and_then(|v| v.as_str())
-        .unwrap_or(clean_name)
-        .to_string();
+    // 2. Sprawdź listę znajomych w kliencie LoL
+    if let Some(friends_val) = lcu_get_json(
+        &state.http_lcu,
+        creds.lcu_port,
+        &creds.lcu_token,
+        "/lol-chat/v1/friends",
+    )
+    .await
+    {
+        if let Some(arr) = friends_val.as_array() {
+            for friend in arr {
+                if let Some(resolved) = extract_resolved_account(friend, clean_name, clean_tag) {
+                    if resolved.game_name.to_lowercase() == clean_name_lower
+                        && resolved.tag_line.to_lowercase() == clean_tag_lower
+                    {
+                        return Ok(resolved);
+                    }
+                }
+            }
+        }
+    }
 
-    let resolved_tag = val
-        .get("tagLine")
-        .or_else(|| val.pointer("/alias/tagLine"))
-        .and_then(|v| v.as_str())
-        .unwrap_or(clean_tag)
-        .to_uppercase();
+    // 3. LCU alias lookup (oryginalny tag oraz uppercase)
+    let mut tag_variants = vec![clean_tag.to_string()];
+    let upper_tag = clean_tag.to_uppercase();
+    if upper_tag != clean_tag {
+        tag_variants.push(upper_tag);
+    }
+    for tv in tag_variants {
+        let path = format!(
+            "/lol-summoner/v1/alias/lookup?gameName={}&tagLine={}",
+            urlencoding::encode(clean_name),
+            urlencoding::encode(&tv)
+        );
+        if let Some(val) = lcu_get_json(&state.http_lcu, creds.lcu_port, &creds.lcu_token, &path).await {
+            if let Some(resolved) = extract_resolved_account(&val, clean_name, &tv) {
+                return Ok(resolved);
+            }
+        }
+    }
 
-    Ok(ResolvedRiotAccount {
-        puuid,
-        game_name: resolved_name,
-        tag_line: resolved_tag,
-    })
+    // 4. LCU summoners?name=GameName#TagLine
+    let full_id = format!("{}#{}", clean_name, clean_tag);
+    let sum_path = format!(
+        "/lol-summoner/v1/summoners?name={}",
+        urlencoding::encode(&full_id)
+    );
+    if let Some(val) = lcu_get_json(&state.http_lcu, creds.lcu_port, &creds.lcu_token, &sum_path).await {
+        if let Some(resolved) = extract_resolved_account(&val, clean_name, clean_tag) {
+            return Ok(resolved);
+        }
+    }
+
+    // 5. Riot Client API fallback (/player-account/aliases/v1/lookup)
+    if let (Some(r_port), Some(r_token)) = (creds.riot_port, creds.riot_token.as_deref()) {
+        let rc_path = format!(
+            "/player-account/aliases/v1/lookup?gameName={}&tagLine={}",
+            urlencoding::encode(clean_name),
+            urlencoding::encode(clean_tag)
+        );
+        if let Some(val) = lcu_get_json(&state.http_lcu, r_port, r_token, &rc_path).await {
+            if let Some(first) = val.as_array().and_then(|a| a.first()) {
+                if let Some(resolved) = extract_resolved_account(first, clean_name, clean_tag) {
+                    return Ok(resolved);
+                }
+            } else if let Some(resolved) = extract_resolved_account(&val, clean_name, clean_tag) {
+                return Ok(resolved);
+            }
+        }
+    }
+
+    Err(format!(
+        "Nie znaleziono {}#{} na serwerze aktywnego klienta LoL (sprawdź Nick#TAG oraz region EUNE/EUW).",
+        clean_name, clean_tag
+    ))
 }
 
 pub fn build_mock_snapshot() -> LcuSnapshot {

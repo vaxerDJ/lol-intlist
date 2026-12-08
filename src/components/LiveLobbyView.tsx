@@ -2,13 +2,14 @@ import React from "react";
 import { AlertTriangle, Plus } from "lucide-react";
 import { LcuSnapshot, LobbyParticipant, TrackedPlayer } from "../types";
 import {
-  getChampionIconUrl,
+  getChampionIconCandidates,
   getChampionName,
   ROLE_LABELS,
   TAG_META,
 } from "../lib/champions";
 import { PrefillTarget } from "./AddNoteModal";
 import { RoleIcon } from "./RoleIcon";
+import { SmartImg } from "./SmartImg";
 
 interface LiveLobbyViewProps {
   lcu: LcuSnapshot;
@@ -59,9 +60,8 @@ export const LiveLobbyView: React.FC<LiveLobbyViewProps> = ({
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <img
-            src={getChampionIconUrl(p.championId)}
-            alt=""
+          <SmartImg
+            candidates={getChampionIconCandidates(p.championId)}
             className="w-9 h-9 rounded-lg object-cover border border-white/10 bg-[#09090B] shrink-0"
           />
 

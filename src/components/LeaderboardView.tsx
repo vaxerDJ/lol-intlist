@@ -22,11 +22,11 @@ import {
   winrate,
 } from "../lib/ranks";
 import {
-  getChampionIconUrl,
+  getChampionIconCandidates,
   getChampionName,
-  getMemberAvatarUrl,
+  getMemberAvatarCandidates,
+  getMemberBannerCandidates,
   getMemberBannerUrl,
-  getSkinSplashUrl,
   ROLE_LABELS,
   TAG_META,
 } from "../lib/champions";
@@ -36,6 +36,7 @@ import {
 } from "../lib/squadService";
 import { RankCrest } from "./RankCrest";
 import { RoleIcon } from "./RoleIcon";
+import { SmartImg } from "./SmartImg";
 import { HeroLpChart } from "./HeroLpChart";
 
 interface LeaderboardViewProps {
@@ -229,22 +230,11 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               className="group surface-card-interactive relative overflow-hidden p-4 cursor-pointer flex-1 flex flex-col justify-between gap-4"
             >
               {/* Subtelny splash art postaci/skina z profilu lidera w prawym tle */}
-              <img
-                src={getMemberBannerUrl(topKing.member)}
-                alt=""
-                onError={(e) => {
-                  const img = e.currentTarget as HTMLImageElement;
-                  const fallback = getSkinSplashUrl(
-                    topKing.member.banner_champion_id || 157,
-                    (topKing.member.banner_champion_id || 157) * 1000
-                  );
-                  if (img.src !== fallback) {
-                    img.src = fallback;
-                  } else {
-                    img.style.display = "none";
-                  }
-                }}
-                className="absolute right-0 top-0 w-3/4 h-full object-cover object-[center_20%] opacity-[0.22] group-hover:opacity-[0.28] transition-opacity duration-150 pointer-events-none [mask-image:linear-gradient(to_left,black_20%,transparent_96%)]"
+              <SmartImg
+                candidates={getMemberBannerCandidates(topKing.member)}
+                className="absolute right-0 top-0 w-4/5 h-full object-cover object-[center_20%] opacity-45 group-hover:opacity-55 transition-opacity duration-150 pointer-events-none [mask-image:linear-gradient(to_left,black_30%,transparent_96%)]"
+                loading="eager"
+                hideOnFail
               />
 
               {/* Wiersz 1: Tinted badge #1 Lider (bez białego klocka!) + Rola + strzałka */}
@@ -275,10 +265,12 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               {/* Wiersz 2: Avatar + Nick + Emblemat Rangi */}
               <div className="relative flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={getMemberAvatarUrl(topKing.member, [topKing.account])}
-                    alt=""
-                    className={`w-11 h-11 rounded-xl border ${kingStyle.ring} bg-zinc-900 object-cover shrink-0`}
+                  <SmartImg
+                    candidates={getMemberAvatarCandidates(topKing.member, [
+                      topKing.account,
+                    ])}
+                    className={`w-11 h-11 rounded-xl border ${kingStyle.ring} bg-zinc-900 object-cover object-top shrink-0`}
+                    loading="eager"
                   />
                   <div className="min-w-0">
                     <div className="text-base font-semibold text-zinc-100 truncate">
@@ -334,11 +326,10 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 {topKing.stats.topChamps.length > 0 && (
                   <div className="flex items-center -space-x-1.5">
                     {topKing.stats.topChamps.map((ch) => (
-                      <img
+                      <SmartImg
                         key={ch.championId}
-                        src={getChampionIconUrl(ch.championId)}
-                        alt=""
-                        className="w-6 h-6 rounded-full ring-2 ring-[#111114]"
+                        candidates={getChampionIconCandidates(ch.championId)}
+                        className="w-6 h-6 rounded-full ring-2 ring-[#111114] object-cover"
                         title={`${getChampionName(ch.championId)} · ${ch.kda} KDA`}
                       />
                     ))}
@@ -500,11 +491,21 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         ? 100
                         : Math.min(100, Math.max(4, account.solo_lp));
 
+                    const bannerUrl = getMemberBannerUrl(member).replace(
+                      /["()]/g,
+                      ""
+                    );
+
                     return (
                       <tr
                         key={account.id}
                         onClick={() => onSelectMember(member.id)}
-                        className="group hover:bg-[#18181C] cursor-pointer transition-colors duration-150 ease-out"
+                        style={{
+                          backgroundImage: `linear-gradient(90deg, rgba(17,17,20,0.98) 46%, rgba(17,17,20,0.72) 100%), url("${bannerUrl}")`,
+                          backgroundSize: "cover",
+                          backgroundPosition: "center 22%",
+                        }}
+                        className="group hover:brightness-110 cursor-pointer transition-all duration-150 ease-out"
                       >
                         <td className="py-3 pl-4 pr-2 font-num text-[11px] text-zinc-500">
                           {String(index + 1).padStart(2, "0")}
@@ -568,13 +569,25 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                                   </span>
                                 )}
                               </div>
-                              {account.solo_tier !== "UNRANKED" && (
-                                <div className="h-[3px] w-full rounded-full bg-white/[0.06] mt-1 overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-full ${st.bar}`}
-                                    style={{ width: `${lpBar}%` }}
-                                  />
+                              {account.solo_tier === "UNRANKED" &&
+                              account.flex_tier !== "UNRANKED" ? (
+                                <div className="text-[10px] text-zinc-400 font-num mt-0.5">
+                                  Flex:{" "}
+                                  {formatRankShort(
+                                    account.flex_tier,
+                                    account.flex_division
+                                  )}{" "}
+                                  {account.flex_lp} LP
                                 </div>
+                              ) : (
+                                account.solo_tier !== "UNRANKED" && (
+                                  <div className="h-[3px] w-full rounded-full bg-white/[0.06] mt-1 overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full ${st.bar}`}
+                                      style={{ width: `${lpBar}%` }}
+                                    />
+                                  </div>
+                                )
                               )}
                             </div>
                           </div>
@@ -651,11 +664,12 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                             {stats.topChamps.length > 0 && (
                               <div className="flex items-center -space-x-1">
                                 {stats.topChamps.slice(0, 3).map((ch) => (
-                                  <img
+                                  <SmartImg
                                     key={ch.championId}
-                                    src={getChampionIconUrl(ch.championId)}
-                                    alt=""
-                                    className="w-5 h-5 rounded-full ring-1 ring-[#111114]"
+                                    candidates={getChampionIconCandidates(
+                                      ch.championId
+                                    )}
+                                    className="w-5 h-5 rounded-full ring-1 ring-[#111114] object-cover"
                                     title={getChampionName(ch.championId)}
                                   />
                                 ))}
@@ -724,10 +738,9 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                     className="px-4 py-2.5 hover:bg-[#18181C] flex items-center justify-between gap-2.5 cursor-pointer transition-colors duration-150 ease-out text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <img
-                        src={getChampionIconUrl(ev.champId)}
-                        alt=""
-                        className="w-7 h-7 rounded-lg ring-1 ring-white/10 shrink-0"
+                      <SmartImg
+                        candidates={getChampionIconCandidates(ev.champId)}
+                        className="w-7 h-7 rounded-lg ring-1 ring-white/10 shrink-0 object-cover"
                       />
                       <div className="min-w-0">
                         <div className="truncate">

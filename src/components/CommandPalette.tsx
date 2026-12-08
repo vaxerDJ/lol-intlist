@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Plus, Search, ShieldAlert, X } from "lucide-react";
 import { SquadData, TrackedPlayer } from "../types";
-import { getMemberAvatarUrl, TAG_META } from "../lib/champions";
+import { getMemberAvatarCandidates, TAG_META } from "../lib/champions";
 import { formatRank, tierStyle } from "../lib/ranks";
 import { RankCrest } from "./RankCrest";
 import { RoleIcon } from "./RoleIcon";
+import { SmartImg } from "./SmartImg";
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -111,10 +112,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     className="group w-full px-2.5 py-2 rounded-lg hover:bg-[#18181C] flex items-center justify-between text-left transition-colors duration-150 ease-out"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <img
-                        src={getMemberAvatarUrl(member, accounts)}
-                        alt=""
-                        className="w-7 h-7 rounded-lg ring-1 ring-white/10 object-cover shrink-0"
+                      <SmartImg
+                        candidates={getMemberAvatarCandidates(member, accounts)}
+                        className="w-7 h-7 rounded-lg ring-1 ring-white/10 object-cover object-top shrink-0"
                       />
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-zinc-100 flex items-center gap-1.5">

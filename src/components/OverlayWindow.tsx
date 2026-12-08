@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import { OverlayAlertPayload } from "../types";
-import { getChampionIconUrl, TAG_META } from "../lib/champions";
+import { getChampionIconCandidates, TAG_META } from "../lib/champions";
 import {
   getOverlayPayload,
   hideAlertOverlay,
@@ -9,6 +9,7 @@ import {
   subscribeOverlayAlert,
 } from "../lib/tauriBridge";
 import { BrandLogo } from "./BrandLogo";
+import { SmartImg } from "./SmartImg";
 
 interface OverlayWindowProps {
   inlinePayload?: OverlayAlertPayload | null;
@@ -115,10 +116,11 @@ export const OverlayWindow: React.FC<OverlayWindowProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <img
-                      src={getChampionIconUrl(participant.championId)}
-                      alt=""
-                      className="w-7 h-7 rounded-md border border-white/10 shrink-0"
+                    <SmartImg
+                      candidates={getChampionIconCandidates(
+                        participant.championId
+                      )}
+                      className="w-7 h-7 rounded-md border border-white/10 object-cover shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="font-semibold text-xs text-zinc-100 truncate font-num">

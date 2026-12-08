@@ -16,7 +16,7 @@ import {
   CURATED_SUMMONER_ICONS,
   fetchAllChampions,
   fetchChampionSkins,
-  getChampionIconUrl,
+  getChampionIconCandidates,
   getChampionName,
   getSkinSplashUrl,
   getSkinTileUrl,
@@ -26,6 +26,7 @@ import {
 import { profileIconUrl, tierStyle } from "../lib/ranks";
 import { hashPin, UpdateMemberProfileInput } from "../lib/squadService";
 import { RoleIcon } from "./RoleIcon";
+import { SmartImg } from "./SmartImg";
 
 interface ProfileCustomizerModalProps {
   isOpen: boolean;
@@ -182,18 +183,43 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
     [skins, bannerSkinId]
   );
 
-  const previewBannerUrl =
-    activeSkinObj?.splashUrl ?? getSkinSplashUrl(bannerChampId, bannerSkinId);
+  const previewBannerCandidates = useMemo(
+    () =>
+      [
+        ...new Set([
+          activeSkinObj?.splashUrl ?? "",
+          getSkinSplashUrl(bannerChampId, bannerSkinId),
+          getSkinSplashUrl(bannerChampId, bannerChampId * 1000),
+        ]),
+      ].filter(Boolean),
+    [activeSkinObj, bannerChampId, bannerSkinId]
+  );
 
-  const previewAvatarUrl = useMemo(() => {
+  const previewAvatarCandidates = useMemo(() => {
+    const list: string[] = [];
     if (avatarMode === "CUSTOM_URL" && /^https?:\/\//i.test(avatarCustomUrl.trim())) {
-      return avatarCustomUrl.trim();
+      list.push(avatarCustomUrl.trim());
     }
     if (avatarMode === "SUMMONER_ICON" && avatarIconId > 0) {
-      return profileIconUrl(avatarIconId);
+      list.push(profileIconUrl(avatarIconId));
     }
-    return getChampionIconUrl(avatarChampOrSkinId);
-  }, [avatarMode, avatarCustomUrl, avatarIconId, avatarChampOrSkinId]);
+    if (
+      avatarMode === "CHAMP_OR_SKIN" &&
+      avatarChampOrSkinId === bannerSkinId &&
+      activeSkinObj?.tileUrl
+    ) {
+      list.push(activeSkinObj.tileUrl);
+    }
+    list.push(...getChampionIconCandidates(avatarChampOrSkinId));
+    return [...new Set(list.filter(Boolean))];
+  }, [
+    avatarMode,
+    avatarCustomUrl,
+    avatarIconId,
+    avatarChampOrSkinId,
+    bannerSkinId,
+    activeSkinObj,
+  ]);
 
   const st = tierStyle(bestTier);
 
@@ -245,9 +271,15 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
         avatarIconId: avatarMode === "SUMMONER_ICON" ? avatarIconId : null,
         avatarCustomUrl:
           avatarMode === "CUSTOM_URL" ? avatarCustomUrl.trim() : null,
+        avatarTileUrl:
+          avatarMode === "CHAMP_OR_SKIN" && avatarChampOrSkinId === bannerSkinId
+            ? activeSkinObj?.tileUrl ?? getSkinTileUrl(bannerChampId, bannerSkinId)
+            : null,
         bannerChampionId: bannerChampId,
         bannerSkinId,
         bannerSkinName: bannerSkinName.trim() || null,
+        bannerSplashUrl:
+          activeSkinObj?.splashUrl ?? getSkinSplashUrl(bannerChampId, bannerSkinId),
       });
       onClose();
     } catch (err) {
@@ -295,30 +327,21 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
             style={{
               backgroundImage: `radial-gradient(110% 120% at 95% 0%, ${st.ambientHex} 0%, rgba(17,17,20,0) 68%)`,
             }}
-            className="relative rounded-xl border border-white/[0.08] bg-[#09090B] overflow-hidden h-28 flex items-center px-5"
+            className="relative rounded-xl border border-white/[0.08] bg-[#09090B] overflow-hidden h-32 flex items-center px-5"
           >
-            <img
-              key={previewBannerUrl}
-              src={previewBannerUrl}
-              alt=""
-              onError={(e) => {
-                const target = e.currentTarget as HTMLImageElement;
-                const fallback = getSkinSplashUrl(
-                  bannerChampId,
-                  bannerChampId * 1000
-                );
-                if (target.src !== fallback) {
-                  target.src = fallback;
-                }
-              }}
-              className="absolute right-0 top-0 w-3/4 h-full object-cover object-[center_22%] opacity-45 pointer-events-none [mask-image:linear-gradient(to_left,black_30%,transparent_98%)]"
+            <SmartImg
+              candidates={previewBannerCandidates}
+              className="absolute inset-0 w-full h-full object-cover object-[center_22%] opacity-75 pointer-events-none"
+              loading="eager"
+              hideOnFail
             />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#09090B]/90 via-[#09090B]/45 to-transparent pointer-events-none" />
 
             <div className="relative flex items-center gap-3.5 min-w-0">
-              <img
-                src={previewAvatarUrl}
-                alt=""
-                className="w-14 h-14 rounded-xl ring-1 ring-white/20 object-cover bg-[#111114] shrink-0"
+              <SmartImg
+                candidates={previewAvatarCandidates}
+                className="w-14 h-14 rounded-xl ring-1 ring-white/25 object-cover object-top bg-[#111114] shrink-0"
+                loading="eager"
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -417,10 +440,8 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                               : "bg-[#09090B] border-white/[0.05] text-zinc-400 hover:bg-[#18181C] hover:text-zinc-200"
                           }`}
                         >
-                          <img
-                            src={getChampionIconUrl(c.id)}
-                            alt=""
-                            loading="lazy"
+                          <SmartImg
+                            candidates={getChampionIconCandidates(c.id)}
                             className="w-9 h-9 rounded-md object-cover"
                           />
                           <span className="text-[10px] leading-tight truncate w-full">
@@ -485,18 +506,14 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                             }`}
                           >
                             <div className="aspect-[16/10] w-full overflow-hidden bg-zinc-900 relative">
-                              <img
-                                src={skin.splashUrl}
+                              <SmartImg
+                                candidates={[
+                                  skin.splashUrl,
+                                  getSkinSplashUrl(skin.championId, skin.id),
+                                  skin.tileUrl,
+                                  getSkinTileUrl(skin.championId, skin.id),
+                                ]}
                                 alt={skin.name}
-                                loading="lazy"
-                                onError={(e) => {
-                                  const img = e.currentTarget as HTMLImageElement;
-                                  const tile = getSkinTileUrl(
-                                    skin.championId,
-                                    skin.id
-                                  );
-                                  if (img.src !== tile) img.src = tile;
-                                }}
                                 className="w-full h-full object-cover object-[center_20%] group-hover:scale-105 transition-transform duration-200"
                               />
                               {selected && (
@@ -611,10 +628,13 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                               : "btn-secondary-sleek"
                           }`}
                         >
-                          <img
-                            src={getSkinTileUrl(bannerChampId, bannerSkinId)}
-                            alt=""
-                            className="w-5 h-5 rounded object-cover"
+                          <SmartImg
+                            candidates={[
+                              activeSkinObj?.tileUrl ?? "",
+                              getSkinTileUrl(bannerChampId, bannerSkinId),
+                              ...getChampionIconCandidates(bannerChampId),
+                            ].filter(Boolean)}
+                            className="w-5 h-5 rounded object-cover object-top"
                           />
                           <span>
                             Portret aktualnego skina z banera (
@@ -644,10 +664,9 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                                 : "border-transparent opacity-65 hover:opacity-100"
                             }`}
                           >
-                            <img
-                              src={getChampionIconUrl(c.id)}
+                            <SmartImg
+                              candidates={getChampionIconCandidates(c.id)}
                               alt={c.name}
-                              loading="lazy"
                               className="w-full aspect-square rounded-md object-cover"
                             />
                           </button>

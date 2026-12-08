@@ -7,6 +7,7 @@ import {
   Crown,
   Loader2,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
   UserCheck,
@@ -19,11 +20,10 @@ import {
   TrackedPlayer,
 } from "../types";
 import {
-  getChampionIconUrl,
+  getChampionIconCandidates,
   getChampionName,
-  getMemberAvatarUrl,
-  getMemberBannerUrl,
-  getSkinSplashUrl,
+  getMemberAvatarCandidates,
+  getMemberBannerCandidates,
   ROLE_LABELS,
   TAG_META,
 } from "../lib/champions";
@@ -40,6 +40,7 @@ import {
   winrate,
 } from "../lib/ranks";
 import {
+  AccountSyncResult,
   computeAccountAnalytics,
   computeDuoSynergy,
   hashPin,
@@ -47,6 +48,7 @@ import {
 } from "../lib/squadService";
 import { RankCrest } from "./RankCrest";
 import { RoleIcon } from "./RoleIcon";
+import { SmartImg } from "./SmartImg";
 import { HeroLpChart } from "./HeroLpChart";
 import { ProfileCustomizerModal } from "./ProfileCustomizerModal";
 
@@ -56,6 +58,8 @@ interface MemberProfileViewProps {
   intListPlayers: TrackedPlayer[];
   isActiveMe: boolean;
   lcu: LcuSnapshot;
+  syncingAll?: boolean;
+  onSyncAll?: () => void;
   onBack: () => void;
   onSelectMemberById: (memberId: string) => void;
   onSetAsMe: (member: SquadMember) => void;
@@ -65,7 +69,8 @@ interface MemberProfileViewProps {
     tagLine: string;
     region: string;
     accountKind: AccountKind;
-  }) => Promise<void>;
+    knownPuuid?: string | null;
+  }) => Promise<AccountSyncResult | null>;
   onRemoveAccount: (accountId: string) => Promise<void>;
   onUpdateProfile: (input: UpdateMemberProfileInput) => Promise<void>;
   isSnipingMember?: boolean;
@@ -78,6 +83,8 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   intListPlayers,
   isActiveMe,
   lcu,
+  syncingAll = false,
+  onSyncAll,
   onBack,
   onSelectMemberById,
   onSetAsMe,
@@ -95,7 +102,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   const [region, setRegion] = useState(lcu.region || "EUNE");
   const [pinInput, setPinInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "ok" | "warn" | "err";
+    msg: string;
+  } | null>(null);
 
   const memberAccounts = useMemo(
     () =>
@@ -241,7 +251,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   const verifyPin = (): boolean => {
     if (!member.pin_hash) return true;
     if (hashPin(pinInput) === member.pin_hash) return true;
-    setFeedback("Nieprawidłowy PIN zabezpieczający tego profilu.");
+    setFeedback({
+      type: "err",
+      msg: "Nieprawidłowy PIN zabezpieczający tego profilu.",
+    });
     return false;
   };
 
@@ -251,13 +264,16 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     const trimmed = riotIdText.trim();
     const idx = trimmed.lastIndexOf("#");
     if (idx <= 0 || idx === trimmed.length - 1) {
-      setFeedback("Podaj pełny format Nick#TAG (np. SmurfKonto#EUNE).");
+      setFeedback({
+        type: "err",
+        msg: "Podaj pełny format Nick#TAG (np. SmurfKonto#EUNE).",
+      });
       return;
     }
     setSubmitting(true);
     setFeedback(null);
     try {
-      await onAddAccount({
+      const syncRes = await onAddAccount({
         memberId: member.id,
         gameName: trimmed.slice(0, idx).trim(),
         tagLine: trimmed.slice(idx + 1).trim().toUpperCase(),
@@ -266,8 +282,17 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       });
       setRiotIdText("");
       setShowAddForm(false);
+      if (syncRes) {
+        setFeedback({
+          type: syncRes.ok ? "ok" : "warn",
+          msg: syncRes.detail,
+        });
+      }
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Błąd dodawania konta.");
+      setFeedback({
+        type: "err",
+        msg: err instanceof Error ? err.message : "Błąd dodawania konta.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -286,6 +311,21 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         </button>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {onSyncAll && (
+            <button
+              onClick={onSyncAll}
+              disabled={!(lcu.connected && !lcu.isMock) || syncingAll}
+              className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40"
+              title="Pobierz aktualne rangi, LP i mecze z włączonego klienta LoL"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${syncingAll ? "animate-spin" : ""}`}
+                strokeWidth={1.5}
+              />
+              <span>Synchronizuj z LoL</span>
+            </button>
+          )}
+
           {onToggleSnipe && (
             <button
               onClick={() => onToggleSnipe(member)}
@@ -341,66 +381,59 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         }}
         className="surface-card relative overflow-hidden"
       >
-        <img
-          key={getMemberBannerUrl(member)}
-          src={getMemberBannerUrl(member)}
-          alt=""
-          onError={(e) => {
-            const img = e.currentTarget as HTMLImageElement;
-            const fallback = getSkinSplashUrl(
-              member.banner_champion_id || 157,
-              (member.banner_champion_id || 157) * 1000
-            );
-            if (img.src !== fallback) {
-              img.src = fallback;
-            } else {
-              img.style.display = "none";
-            }
-          }}
-          className="absolute right-0 top-0 w-3/4 h-full object-cover object-[center_20%] opacity-[0.34] pointer-events-none [mask-image:linear-gradient(to_left,black_28%,transparent_98%)]"
-        />
+        <div className="relative h-40 sm:h-44 w-full overflow-hidden bg-[#09090B]">
+          <SmartImg
+            candidates={getMemberBannerCandidates(member)}
+            className="w-full h-full object-cover object-[center_22%]"
+            loading="eager"
+            hideOnFail
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#111114] via-[#111114]/45 to-black/15 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#111114]/70 via-transparent to-transparent pointer-events-none" />
 
-        <div className="relative p-6 space-y-5">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setCustomizerOpen(true)}
+            className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-zinc-200 transition"
+          >
+            <Sparkles className="w-3 h-3 text-indigo-300" strokeWidth={1.5} />
+            <span>
+              {member.banner_skin_name ||
+                getChampionName(
+                  member.banner_champion_id || member.avatar_champion_id
+                )}
+            </span>
+          </button>
+        </div>
+
+        <div className="relative px-6 pb-5 -mt-10 space-y-5">
+          <div className="flex items-end justify-between gap-4 flex-wrap">
+            <div className="flex items-end gap-4">
               <button
                 type="button"
                 onClick={() => setCustomizerOpen(true)}
                 title="Kliknij, aby zmienić awatar lub banner skina"
-                className="group relative shrink-0 rounded-xl focus:outline-none"
+                className="group relative shrink-0 rounded-xl focus:outline-none ring-2 ring-[#111114]"
               >
-                <img
-                  src={getMemberAvatarUrl(member, memberAccounts)}
-                  alt=""
-                  className="w-16 h-16 rounded-xl ring-1 ring-white/20 object-cover bg-zinc-900 group-hover:ring-indigo-400/60 transition"
+                <SmartImg
+                  candidates={getMemberAvatarCandidates(member, memberAccounts)}
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl ring-1 ring-white/25 object-cover object-top bg-zinc-900 group-hover:ring-indigo-400/60 transition"
+                  loading="eager"
                 />
                 <span className="absolute inset-0 rounded-xl bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-medium text-white transition">
                   Edytuj
                 </span>
               </button>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 pb-0.5">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
                     {member.nickname}
                   </h1>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/45 backdrop-blur-sm border border-white/[0.1] text-xs font-medium text-zinc-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/55 backdrop-blur-sm border border-white/[0.12] text-xs font-medium text-zinc-200">
                     <RoleIcon role={member.role_main} className="w-3 h-3 text-zinc-300" />
                     {ROLE_LABELS[member.role_main] || member.role_main}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setCustomizerOpen(true)}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/45 hover:bg-[#18181C] backdrop-blur-sm border border-white/[0.08] text-[11px] text-zinc-300 transition"
-                  >
-                    <Sparkles className="w-2.5 h-2.5 text-indigo-300" strokeWidth={1.5} />
-                    <span>
-                      {member.banner_skin_name ||
-                        getChampionName(
-                          member.banner_champion_id || member.avatar_champion_id
-                        )}
-                    </span>
-                  </button>
                 </div>
 
                 {badges.length > 0 && (
@@ -420,9 +453,9 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             </div>
 
             {bestAccount && (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 pb-0.5">
                 <div className="text-right">
-                  <div className="text-[11px] text-zinc-500">Najwyższa ranga</div>
+                  <div className="text-[11px] text-zinc-400">Najwyższa ranga</div>
                   <div className={`text-base font-semibold font-num ${bestStyle.text}`}>
                     {formatRank(
                       bestAccount.account.solo_tier,
@@ -548,8 +581,34 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               <span>Dodaj</span>
             </button>
           </div>
-          {feedback && <p className="text-xs text-rose-400">{feedback}</p>}
+          {feedback && (
+            <p
+              className={`text-xs ${
+                feedback.type === "ok"
+                  ? "text-emerald-400"
+                  : feedback.type === "warn"
+                  ? "text-amber-300"
+                  : "text-rose-400"
+              }`}
+            >
+              {feedback.msg}
+            </p>
+          )}
         </form>
+      )}
+
+      {!showAddForm && feedback && (
+        <div
+          className={`px-4 py-2.5 rounded-xl border text-xs ${
+            feedback.type === "ok"
+              ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+              : feedback.type === "warn"
+              ? "bg-amber-500/10 border-amber-500/25 text-amber-200"
+              : "bg-rose-500/10 border-rose-500/25 text-rose-300"
+          }`}
+        >
+          {feedback.msg}
+        </div>
       )}
 
       {/* PODŁĄCZONE KONTA — czysty układ bez wewnętrznych zagnieżdżonych ramek, paski LP w kolorze rangi! */}
@@ -648,6 +707,17 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                               account.solo_division
                             )}
                           </div>
+                          {account.solo_tier === "UNRANKED" &&
+                            account.flex_tier !== "UNRANKED" && (
+                              <div className="text-[10px] text-zinc-400 font-num">
+                                Flex:{" "}
+                                {formatRank(
+                                  account.flex_tier,
+                                  account.flex_division,
+                                  account.flex_lp
+                                )}
+                              </div>
+                            )}
                           {account.peak_lp_total > account.solo_lp_total && (
                             <div className="text-[10px] text-zinc-500 font-num">
                               Peak: {formatLpTotal(account.peak_lp_total)}
@@ -701,11 +771,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                         {stats.topChamps.length > 0 && (
                           <div className="flex items-center -space-x-1">
                             {stats.topChamps.map((c) => (
-                              <img
+                              <SmartImg
                                 key={c.championId}
-                                src={getChampionIconUrl(c.championId)}
-                                alt=""
-                                className="w-5 h-5 rounded-full ring-1 ring-[#111114]"
+                                candidates={getChampionIconCandidates(c.championId)}
+                                className="w-5 h-5 rounded-full ring-1 ring-[#111114] object-cover"
                                 title={getChampionName(c.championId)}
                               />
                             ))}
@@ -772,10 +841,9 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                       }`}
                     />
                     <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={getChampionIconUrl(entry.champion_id)}
-                        alt=""
-                        className="w-8 h-8 rounded-lg ring-1 ring-white/10 shrink-0"
+                      <SmartImg
+                        candidates={getChampionIconCandidates(entry.champion_id)}
+                        className="w-8 h-8 rounded-lg ring-1 ring-white/10 shrink-0 object-cover"
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -836,10 +904,9 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                     className="w-full px-4 py-2.5 hover:bg-[#18181C] flex items-center justify-between text-xs transition-colors duration-150 ease-out"
                   >
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={getMemberAvatarUrl(d.partner)}
-                        alt=""
-                        className="w-7 h-7 rounded-full ring-1 ring-white/10 object-cover"
+                      <SmartImg
+                        candidates={getMemberAvatarCandidates(d.partner)}
+                        className="w-7 h-7 rounded-full ring-1 ring-white/10 object-cover object-top"
                       />
                       <div className="text-left">
                         <div className="font-medium text-zinc-100">

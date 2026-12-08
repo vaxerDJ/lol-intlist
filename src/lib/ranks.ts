@@ -22,8 +22,16 @@ export function normalizeTier(raw?: string | null): string {
   return t;
 }
 
+const NUMERIC_DIVISIONS: Record<string, string> = {
+  "1": "I",
+  "2": "II",
+  "3": "III",
+  "4": "IV",
+};
+
 export function normalizeDivision(raw?: string | null): string {
-  const d = (raw ?? "").toUpperCase().trim();
+  const trimmed = (raw ?? "").toUpperCase().trim();
+  const d = NUMERIC_DIVISIONS[trimmed] ?? trimmed;
   return d in DIVISION_OFFSET ? d : "";
 }
 

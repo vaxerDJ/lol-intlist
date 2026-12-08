@@ -3,12 +3,13 @@ import { Clock } from "lucide-react";
 import { LivePlayer, RiotAccount, SquadData } from "../types";
 import { formatLpTotal, formatRank, tierStyle } from "../lib/ranks";
 import {
-  getChampionIconUrl,
+  getChampionIconCandidates,
   getChampionName,
   ROLE_LABELS,
 } from "../lib/champions";
 import { RankCrest } from "./RankCrest";
 import { RoleIcon } from "./RoleIcon";
+import { SmartImg } from "./SmartImg";
 
 interface LiveMatchesViewProps {
   squad: SquadData;
@@ -87,10 +88,9 @@ export const LiveMatchesView: React.FC<LiveMatchesViewProps> = ({ squad }) => {
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={getChampionIconUrl(p.championId)}
-                  alt=""
-                  className="w-8 h-8 rounded-lg ring-1 ring-white/10 shrink-0 bg-zinc-900"
+                <SmartImg
+                  candidates={getChampionIconCandidates(p.championId)}
+                  className="w-8 h-8 rounded-lg ring-1 ring-white/10 shrink-0 bg-zinc-900 object-cover"
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">

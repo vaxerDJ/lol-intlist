@@ -115,6 +115,10 @@ export interface SquadMember {
   banner_skin_id?: number | null;
   /** Nazwa wybranego skina na banerze */
   banner_skin_name?: string | null;
+  /** Dokładny URL splash artu banera (CDragon / Data Dragon) */
+  banner_splash_url?: string | null;
+  /** Dokładny URL kafelka awatara dla wybranego skina */
+  avatar_tile_url?: string | null;
   pin_hash: string | null;
   created_at: string;
 }

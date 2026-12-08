@@ -9,8 +9,14 @@ export const asObj = (v: unknown): Obj =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {};
 export const asArr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 export const asStr = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
-export const asNum = (v: unknown, d = 0): number =>
-  typeof v === "number" && Number.isFinite(v) ? v : d;
+export const asNum = (v: unknown, d = 0): number => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const parsed = Number(v.trim());
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return d;
+};
 export const asBool = (v: unknown): boolean => v === true;
 
 export interface ParsedRanked {
@@ -31,10 +37,21 @@ export function parseRankedStats(raw: unknown): ParsedRanked {
   let solo = asObj(queueMap["RANKED_SOLO_5x5"]);
   let flex = asObj(queueMap["RANKED_FLEX_SR"]);
 
-  for (const q of asArr(root.queues)) {
+  const rawQueues = Array.isArray(raw) ? raw : asArr(root.queues);
+  for (const q of rawQueues) {
     const o = asObj(q);
-    if (o.queueType === "RANKED_SOLO_5x5" && Object.keys(solo).length === 0) solo = o;
-    if (o.queueType === "RANKED_FLEX_SR" && Object.keys(flex).length === 0) flex = o;
+    if (
+      o.queueType === "RANKED_SOLO_5x5" &&
+      (Object.keys(solo).length === 0 || normalizeTier(asStr(solo.tier)) === "UNRANKED")
+    ) {
+      solo = o;
+    }
+    if (
+      o.queueType === "RANKED_FLEX_SR" &&
+      (Object.keys(flex).length === 0 || normalizeTier(asStr(flex.tier)) === "UNRANKED")
+    ) {
+      flex = o;
+    }
   }
 
   const soloTier = normalizeTier(asStr(solo.tier));
@@ -95,10 +112,34 @@ export function parseMatchHistory(raw: unknown, puuid: string): MatchEntry[] {
   return out;
 }
 
-export async function fetchRankedForPuuid(puuid: string): Promise<ParsedRanked | null> {
+export async function fetchRankedForPuuid(
+  puuid: string,
+  isSelf = false
+): Promise<ParsedRanked | null> {
   if (!puuid) return null;
-  const raw = await lcuGet(`/lol-ranked/v1/ranked-stats/${encodeURIComponent(puuid)}`);
-  return raw ? parseRankedStats(raw) : null;
+  const enc = encodeURIComponent(puuid);
+  const paths = isSelf
+    ? [
+        "/lol-ranked/v1/current-ranked-stats",
+        `/lol-ranked/v1/ranked-stats/${enc}`,
+        `/lol-ranked/v1/cached-ranked-stats/${enc}`,
+      ]
+    : [
+        `/lol-ranked/v1/ranked-stats/${enc}`,
+        `/lol-ranked/v1/cached-ranked-stats/${enc}`,
+      ];
+
+  let fallbackUnranked: ParsedRanked | null = null;
+  for (const path of paths) {
+    const raw = await lcuGet(path);
+    if (!raw) continue;
+    const parsed = parseRankedStats(raw);
+    if (parsed.soloLpTotal >= 0 || parsed.flexTier !== "UNRANKED") {
+      return parsed;
+    }
+    if (!fallbackUnranked) fallbackUnranked = parsed;
+  }
+  return fallbackUnranked;
 }
 
 const liveRankCache = new Map<string, { at: number; ranked: ParsedRanked | null }>();
@@ -119,7 +160,7 @@ export async function buildLiveMatchPayload(
       if (cached && Date.now() - cached.at < 20 * 60 * 1000) {
         ranked = cached.ranked;
       } else {
-        ranked = await fetchRankedForPuuid(p.puuid);
+        ranked = await fetchRankedForPuuid(p.puuid, p.isSelf);
         liveRankCache.set(p.puuid, { at: Date.now(), ranked });
       }
       return {

@@ -39,6 +39,7 @@ import {
   subscribeRealtimeChanges,
 } from "../lib/supabase";
 import {
+  type AccountSyncResult,
   addRiotAccount,
   createSquadMember,
   fetchSquadData,
@@ -58,10 +59,14 @@ import {
   subscribeLcuUpdates,
   toggleMockLobby,
 } from "../lib/tauriBridge";
-import { getMemberAvatarUrl } from "../lib/champions";
+import {
+  getMemberAvatarCandidates,
+  getMemberBannerCandidates,
+} from "../lib/champions";
 import { queueLabel } from "../lib/ranks";
 import { playAlertTone, playSnipeTone } from "../lib/sound";
 import { TitleBar } from "./TitleBar";
+import { SmartImg } from "./SmartImg";
 import { LeaderboardView } from "./LeaderboardView";
 import { LiveMatchesView } from "./LiveMatchesView";
 import { QueueSniperCard } from "./QueueSniperCard";
@@ -115,6 +120,10 @@ export const MainApp: React.FC = () => {
   const [squad, setSquad] = useState<SquadData>(EMPTY_SQUAD);
   const [dbError, setDbError] = useState<string | null>(null);
   const [syncingAll, setSyncingAll] = useState(false);
+  const [syncSummary, setSyncSummary] = useState<{
+    type: "ok" | "warn";
+    text: string;
+  } | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTarget, setModalTarget] = useState<PrefillTarget | null>(null);
@@ -336,18 +345,48 @@ export const MainApp: React.FC = () => {
     setSyncingAll(true);
     try {
       const memberMap = new Map(squad.members.map((m) => [m.id, m.nickname]));
+      const results: AccountSyncResult[] = [];
       for (const acc of squad.accounts) {
-        await syncSingleAccountViaLcu(
+        const res = await syncSingleAccountViaLcu(
           settings,
           acc,
-          memberMap.get(acc.member_id)
+          memberMap.get(acc.member_id),
+          lcu.currentPuuid,
+          lcu.currentSummoner
         );
+        results.push(res);
       }
       await refreshAllData(settings);
+      if (results.length > 0) {
+        const okCount = results.filter((r) => r.ok).length;
+        const firstErr = results.find((r) => !r.ok);
+        if (okCount === results.length) {
+          setSyncSummary({
+            type: "ok",
+            text: `Zsynchronizowano z LoL: ${okCount}/${results.length} kont.`,
+          });
+        } else {
+          setSyncSummary({
+            type: "warn",
+            text: `Zsynchronizowano ${okCount}/${results.length} kont.${
+              firstErr ? ` ${firstErr.riotId}: ${firstErr.detail}` : ""
+            }`,
+          });
+        }
+      }
     } finally {
       setSyncingAll(false);
     }
-  }, [lcu.connected, lcu.isMock, syncingAll, squad, settings, refreshAllData]);
+  }, [
+    lcu.connected,
+    lcu.isMock,
+    lcu.currentPuuid,
+    lcu.currentSummoner,
+    syncingAll,
+    squad,
+    settings,
+    refreshAllData,
+  ]);
 
   useEffect(() => {
     if (!lcu.connected || lcu.isMock) {
@@ -625,9 +664,16 @@ export const MainApp: React.FC = () => {
     tagLine: string;
     region: string;
     accountKind: AccountKind;
-  }) => {
-    await addRiotAccount(settings, input);
+    knownPuuid?: string | null;
+  }): Promise<AccountSyncResult | null> => {
+    const res = await addRiotAccount(
+      settings,
+      input,
+      lcu.currentPuuid,
+      lcu.currentSummoner
+    );
     await refreshAllData(settings);
+    return res.syncResult;
   };
 
   const handleRemoveAccount = async (accountId: string) => {
@@ -882,21 +928,31 @@ export const MainApp: React.FC = () => {
                     ? openMemberProfile(activeMember.id)
                     : switchMainTab("profiles")
                 }
-                className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#18181C] text-left min-w-0 flex-1 transition-colors duration-150 ease-out"
+                className="relative overflow-hidden flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#18181C] text-left min-w-0 flex-1 transition-colors duration-150 ease-out"
                 title={activeMember ? "Otwórz mój profil" : "Wybierz profil"}
               >
+                {activeMember && (
+                  <>
+                    <SmartImg
+                      candidates={getMemberBannerCandidates(activeMember)}
+                      className="absolute inset-0 w-full h-full object-cover object-[center_22%] opacity-30 pointer-events-none"
+                      hideOnFail
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#09090B]/90 via-[#09090B]/70 to-transparent pointer-events-none" />
+                  </>
+                )}
                 {activeMember ? (
-                  <img
-                    src={getMemberAvatarUrl(activeMember)}
-                    alt=""
-                    className="w-6 h-6 rounded-full ring-1 ring-white/15 object-cover shrink-0"
+                  <SmartImg
+                    candidates={getMemberAvatarCandidates(activeMember)}
+                    className="relative w-6 h-6 rounded-full ring-1 ring-white/20 object-cover object-top shrink-0"
+                    loading="eager"
                   />
                 ) : (
-                  <div className="w-6 h-6 rounded-full bg-[#18181C] border border-white/10 flex items-center justify-center text-[11px] font-medium text-zinc-400 shrink-0">
+                  <div className="relative w-6 h-6 rounded-full bg-[#18181C] border border-white/10 flex items-center justify-center text-[11px] font-medium text-zinc-400 shrink-0">
                     {(settings.authorName || "?").slice(0, 1).toUpperCase()}
                   </div>
                 )}
-                <span className="text-xs font-medium text-zinc-200 truncate">
+                <span className="relative text-xs font-medium text-zinc-200 truncate">
                   {activeMember?.nickname ||
                     settings.authorName ||
                     "Wybierz profil"}
@@ -992,6 +1048,26 @@ export const MainApp: React.FC = () => {
               </div>
             )}
 
+            {syncSummary && (
+              <div
+                className={`mb-5 px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-xs ${
+                  syncSummary.type === "ok"
+                    ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                    : "bg-amber-500/10 border-amber-500/25 text-amber-200"
+                }`}
+              >
+                <span>{syncSummary.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setSyncSummary(null)}
+                  className="p-1 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white transition shrink-0"
+                  title="Zamknij komunikat"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                </button>
+              </div>
+            )}
+
             {dbError && (
               <div className="mb-5 px-4 py-3 rounded-lg bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300">
                 {dbError}
@@ -1005,6 +1081,8 @@ export const MainApp: React.FC = () => {
                 intListPlayers={players}
                 isActiveMe={settings.activeMemberId === viewedMember.id}
                 lcu={lcu}
+                syncingAll={syncingAll}
+                onSyncAll={() => void handleSyncAllAccounts()}
                 onBack={() => setViewingMemberId(null)}
                 onSelectMemberById={openMemberProfile}
                 onSetAsMe={handleSelectActiveMember}
@@ -1063,6 +1141,8 @@ export const MainApp: React.FC = () => {
                     squad={squad}
                     activeMemberId={settings.activeMemberId}
                     lcu={lcu}
+                    syncingAll={syncingAll}
+                    onSyncAll={() => void handleSyncAllAccounts()}
                     onSelectActiveMember={handleSelectActiveMember}
                     onCreateMember={handleCreateMember}
                     onAddAccount={handleAddAccount}

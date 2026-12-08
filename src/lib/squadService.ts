@@ -35,9 +35,20 @@ const DEMO_SQUAD_STORAGE_KEY = "squad_hub_demo_v3";
 interface PackedProfileMeta {
   ai?: number; // avatar_icon_id
   au?: string; // avatar_custom_url
+  atu?: string; // avatar_tile_url
   bc?: number; // banner_champion_id
   bs?: number; // banner_skin_id
   bn?: string; // banner_skin_name
+  bsu?: string; // banner_splash_url
+}
+
+export interface AccountSyncResult {
+  accountId: string;
+  riotId: string;
+  ok: boolean;
+  status: "SYNCED" | "UNRANKED" | "NO_PUUID" | "NO_RANKED_DATA" | "DB_ERROR";
+  rankLabel: string;
+  detail: string;
 }
 
 export function normalizeMemberRow(raw: Record<string, unknown>): SquadMember {
@@ -69,6 +80,11 @@ export function normalizeMemberRow(raw: Record<string, unknown>): SquadMember {
       ? raw.avatar_custom_url.trim()
       : packed.au || null;
 
+  const avatarTileUrl =
+    typeof raw.avatar_tile_url === "string" && raw.avatar_tile_url.trim()
+      ? raw.avatar_tile_url.trim()
+      : packed.atu || null;
+
   const bannerChamp =
     raw.banner_champion_id !== undefined &&
     raw.banner_champion_id !== null &&
@@ -94,6 +110,11 @@ export function normalizeMemberRow(raw: Record<string, unknown>): SquadMember {
       ? raw.banner_skin_name.trim()
       : packed.bn || null;
 
+  const bannerSplashUrl =
+    typeof raw.banner_splash_url === "string" && raw.banner_splash_url.trim()
+      ? raw.banner_splash_url.trim()
+      : packed.bsu || null;
+
   return {
     id: String(raw.id ?? ""),
     nickname: String(raw.nickname ?? ""),
@@ -101,9 +122,11 @@ export function normalizeMemberRow(raw: Record<string, unknown>): SquadMember {
     avatar_champion_id: avatarChamp,
     avatar_icon_id: avatarIcon > 0 ? avatarIcon : null,
     avatar_custom_url: avatarCustom,
+    avatar_tile_url: avatarTileUrl,
     banner_champion_id: bannerChamp,
     banner_skin_id: bannerSkin,
     banner_skin_name: bannerSkinName,
+    banner_splash_url: bannerSplashUrl,
     pin_hash:
       typeof raw.pin_hash === "string" && raw.pin_hash ? raw.pin_hash : null,
     created_at: String(raw.created_at ?? new Date().toISOString()),
@@ -117,9 +140,11 @@ function packRoleWithProfileMeta(
   const compact: PackedProfileMeta = {};
   if (meta.ai && meta.ai > 0) compact.ai = meta.ai;
   if (meta.au && meta.au.trim()) compact.au = meta.au.trim();
+  if (meta.atu && meta.atu.trim()) compact.atu = meta.atu.trim();
   if (meta.bc && meta.bc > 0) compact.bc = meta.bc;
   if (meta.bs && meta.bs >= 1000) compact.bs = meta.bs;
   if (meta.bn && meta.bn.trim()) compact.bn = meta.bn.trim();
+  if (meta.bsu && meta.bsu.trim()) compact.bsu = meta.bsu.trim();
 
   if (Object.keys(compact).length === 0) return cleanRole || "FILL";
   return `${cleanRole || "FILL"}||${JSON.stringify(compact)}`;
@@ -548,9 +573,11 @@ export interface UpdateMemberProfileInput {
   avatarChampionId: number;
   avatarIconId: number | null;
   avatarCustomUrl: string | null;
+  avatarTileUrl?: string | null;
   bannerChampionId: number;
   bannerSkinId: number;
   bannerSkinName: string | null;
+  bannerSplashUrl?: string | null;
 }
 
 export async function updateSquadMemberProfile(
@@ -563,6 +590,7 @@ export async function updateSquadMemberProfile(
   }
   const cleanRole = (input.roleMain || "FILL").split("||")[0].trim() || "FILL";
   const cleanCustomUrl = input.avatarCustomUrl?.trim() || null;
+  const cleanAvatarTile = input.avatarTileUrl?.trim() || null;
   const cleanIconId =
     input.avatarIconId && input.avatarIconId > 0 ? input.avatarIconId : null;
   const cleanAvatarChamp = input.avatarChampionId || 157;
@@ -572,6 +600,13 @@ export async function updateSquadMemberProfile(
       ? input.bannerSkinId
       : cleanBannerChamp * 1000;
   const cleanBannerName = input.bannerSkinName?.trim() || null;
+  const cleanBannerSplash = input.bannerSplashUrl?.trim() || null;
+
+  // Zachowaj dokładne URL-e banera/kafelka w role_main (normalizeMemberRow wyodrębnia czystą rolę)
+  const roleWithUrls = packRoleWithProfileMeta(cleanRole, {
+    atu: cleanAvatarTile ?? undefined,
+    bsu: cleanBannerSplash ?? undefined,
+  });
 
   const client = getSupabaseClient(settings);
   if (client) {
@@ -580,7 +615,7 @@ export async function updateSquadMemberProfile(
       .from("squad_members")
       .update({
         nickname: cleanNick,
-        role_main: cleanRole,
+        role_main: roleWithUrls,
         avatar_champion_id: cleanAvatarChamp,
         avatar_icon_id: cleanIconId,
         avatar_custom_url: cleanCustomUrl,
@@ -604,9 +639,11 @@ export async function updateSquadMemberProfile(
     const packedRole = packRoleWithProfileMeta(cleanRole, {
       ai: cleanIconId ?? undefined,
       au: cleanCustomUrl ?? undefined,
+      atu: cleanAvatarTile ?? undefined,
       bc: cleanBannerChamp,
       bs: cleanBannerSkin,
       bn: cleanBannerName ?? undefined,
+      bsu: cleanBannerSplash ?? undefined,
     });
 
     const compatUpdate = await client
@@ -642,9 +679,11 @@ export async function updateSquadMemberProfile(
     avatar_champion_id: cleanAvatarChamp,
     avatar_icon_id: cleanIconId,
     avatar_custom_url: cleanCustomUrl,
+    avatar_tile_url: cleanAvatarTile,
     banner_champion_id: cleanBannerChamp,
     banner_skin_id: cleanBannerSkin,
     banner_skin_name: cleanBannerName,
+    banner_splash_url: cleanBannerSplash,
   };
   demo.members[idx] = updated;
   saveDemoSquad(demo);
@@ -659,18 +698,32 @@ export async function addRiotAccount(
     tagLine: string;
     region: string;
     accountKind: AccountKind;
-  }
-): Promise<RiotAccount> {
+    knownPuuid?: string | null;
+  },
+  currentLcuPuuid?: string | null,
+  currentLcuSummoner?: string | null
+): Promise<{ account: RiotAccount; syncResult: AccountSyncResult | null }> {
   let cleanName = input.gameName.trim();
   let cleanTag = input.tagLine.trim().replace(/^#/, "").toUpperCase();
-  let puuid: string | null = null;
+  let puuid: string | null = input.knownPuuid?.trim() || null;
+
+  if (
+    !puuid &&
+    currentLcuPuuid &&
+    currentLcuSummoner &&
+    currentLcuSummoner.toLowerCase() === `${cleanName}#${cleanTag}`.toLowerCase()
+  ) {
+    puuid = currentLcuPuuid;
+  }
 
   // Spróbuj od razu pobrać PUUID jeśli klient LoL jest włączony
-  const lookedUp = await lookupRiotId(cleanName, cleanTag);
-  if (lookedUp?.puuid) {
-    puuid = lookedUp.puuid;
-    cleanName = lookedUp.gameName;
-    cleanTag = lookedUp.tagLine;
+  if (!puuid) {
+    const lookedUp = await lookupRiotId(cleanName, cleanTag);
+    if (lookedUp?.puuid) {
+      puuid = lookedUp.puuid;
+      cleanName = lookedUp.gameName;
+      cleanTag = lookedUp.tagLine;
+    }
   }
 
   const client = getSupabaseClient(settings);
@@ -691,11 +744,23 @@ export async function addRiotAccount(
     if (error) throw new Error(error.message);
     const created = data as RiotAccount;
 
-    if (created.puuid) {
-      await syncSingleAccountViaLcu(settings, created).catch(() => {});
-    }
+    const syncResult = await syncSingleAccountViaLcu(
+      settings,
+      created,
+      undefined,
+      currentLcuPuuid,
+      currentLcuSummoner
+    ).catch((err) => ({
+      accountId: created.id,
+      riotId: `${created.game_name}#${created.tag_line}`,
+      ok: false,
+      status: "NO_RANKED_DATA" as const,
+      rankLabel: "Unranked",
+      detail: err instanceof Error ? err.message : "Błąd synchronizacji z LCU.",
+    }));
+
     notifyTeamBroadcast();
-    return created;
+    return { account: created, syncResult };
   }
 
   const demo = loadDemoSquad();
@@ -728,10 +793,24 @@ export async function addRiotAccount(
   demo.accounts.push(created);
   saveDemoSquad(demo);
 
-  if (puuid) {
-    await syncSingleAccountViaLcu(settings, created).catch(() => {});
-  }
-  return created;
+  const syncResult = puuid
+    ? await syncSingleAccountViaLcu(
+        settings,
+        created,
+        undefined,
+        currentLcuPuuid,
+        currentLcuSummoner
+      ).catch(() => null)
+    : {
+        accountId: created.id,
+        riotId: `${created.game_name}#${created.tag_line}`,
+        ok: false,
+        status: "NO_PUUID" as const,
+        rankLabel: "Unranked",
+        detail:
+          "Dodano w trybie offline — włącz klienta LoL na właściwym regionie, aby pobrać rangę i LP.",
+      };
+  return { account: created, syncResult };
 }
 
 export async function removeRiotAccount(
@@ -757,55 +836,125 @@ export async function removeRiotAccount(
 export async function syncSingleAccountViaLcu(
   settings: AppSettings,
   account: RiotAccount,
-  memberNickname?: string
-): Promise<void> {
+  memberNickname?: string,
+  currentLcuPuuid?: string | null,
+  currentLcuSummoner?: string | null
+): Promise<AccountSyncResult> {
   const client = getSupabaseClient(settings);
+  const riotIdDisplay = `${account.game_name}#${account.tag_line}`;
 
   let puuid = account.puuid;
   let gameName = account.game_name;
   let tagLine = account.tag_line;
 
   if (!puuid || puuid.startsWith("demo-puuid-")) {
-    const resolved = await lookupRiotId(gameName, tagLine);
-    if (!resolved?.puuid) {
-      if (!puuid) return;
+    if (
+      currentLcuPuuid &&
+      currentLcuSummoner &&
+      currentLcuSummoner.toLowerCase() === `${gameName}#${tagLine}`.toLowerCase()
+    ) {
+      puuid = currentLcuPuuid;
     } else {
-      puuid = resolved.puuid;
-      gameName = resolved.gameName;
-      tagLine = resolved.tagLine;
-      if (client) {
-        await client.from("riot_accounts").update({ puuid }).eq("id", account.id);
+      const resolved = await lookupRiotId(gameName, tagLine);
+      if (resolved?.puuid) {
+        puuid = resolved.puuid;
+        gameName = resolved.gameName;
+        tagLine = resolved.tagLine;
       }
+    }
+
+    if (puuid && !puuid.startsWith("demo-puuid-") && client) {
+      await client
+        .from("riot_accounts")
+        .update({ puuid, game_name: gameName, tag_line: tagLine })
+        .eq("id", account.id);
     }
   }
 
-  if (!puuid) return;
+  if (!puuid || puuid.startsWith("demo-puuid-")) {
+    return {
+      accountId: account.id,
+      riotId: riotIdDisplay,
+      ok: false,
+      status: "NO_PUUID",
+      rankLabel: "Unranked",
+      detail:
+        "Nie znaleziono PUUID konta w kliencie LoL (upewnij się, że LoL jest włączony i na tym samym regionie EUNE/EUW).",
+    };
+  }
 
-  // 1. Pobierz profil summonera (ikona + poziom + ewentualnie zmieniony nick!)
-  const sumRaw = await lcuGet(
-    `/lol-summoner/v2/summoners/puuid/${encodeURIComponent(puuid)}`
-  );
+  const enc = encodeURIComponent(puuid);
+  const isSelf = Boolean(currentLcuPuuid && puuid === currentLcuPuuid);
+
+  // 1. Pobierz profil summonera (ikona + poziom + summonerId + ewentualnie zmieniony nick!)
+  const sumPaths = isSelf
+    ? [
+        "/lol-summoner/v1/current-summoner",
+        `/lol-summoner/v2/summoners/puuid/${enc}`,
+        `/lol-summoner/v1/summoners-by-puuid-cached/${enc}`,
+      ]
+    : [
+        `/lol-summoner/v2/summoners/puuid/${enc}`,
+        `/lol-summoner/v1/summoners-by-puuid-cached/${enc}`,
+      ];
+
   let iconId = account.profile_icon_id;
   let level = account.summoner_level;
-  if (sumRaw) {
+  let summonerId = 0;
+
+  for (const sp of sumPaths) {
+    const sumRaw = await lcuGet(sp);
+    if (!sumRaw) continue;
     const sObj = asObj(sumRaw);
     iconId = asNum(sObj.profileIconId, iconId);
     level = asNum(sObj.summonerLevel, level);
+    summonerId = asNum(sObj.summonerId, summonerId);
     const freshName = asStr(sObj.gameName);
     const freshTag = asStr(sObj.tagLine);
     if (freshName) gameName = freshName;
     if (freshTag) tagLine = freshTag.toUpperCase();
+    break;
   }
 
-  // 2. Pobierz rangi SoloQ i Flex z LCU
-  const rankedRaw = await lcuGet(
-    `/lol-ranked/v1/ranked-stats/${encodeURIComponent(puuid)}`
+  // 2. Kaskada pobierania rang SoloQ i Flex z LCU (4 źródła)
+  const rankedPaths: string[] = [];
+  if (isSelf) {
+    rankedPaths.push("/lol-ranked/v1/current-ranked-stats");
+  }
+  rankedPaths.push(
+    `/lol-ranked/v1/ranked-stats/${enc}`,
+    `/lol-ranked/v1/cached-ranked-stats/${enc}`
   );
+  if (summonerId > 0) {
+    rankedPaths.push(`/lol-ranked-stats/v1/stats/${summonerId}`);
+  }
+
+  let rankedRaw: unknown = null;
+  let fallbackUnrankedRaw: unknown = null;
+
+  for (const rp of rankedPaths) {
+    const raw = await lcuGet(rp);
+    if (!raw) continue;
+    const parsedCheck = parseRankedStats(raw);
+    if (parsedCheck.soloLpTotal >= 0 || parsedCheck.flexTier !== "UNRANKED") {
+      rankedRaw = raw;
+      break;
+    }
+    if (!fallbackUnrankedRaw) {
+      fallbackUnrankedRaw = raw;
+    }
+  }
+  if (!rankedRaw) {
+    rankedRaw = fallbackUnrankedRaw;
+  }
 
   // Tryb lokalny (bez Supabase) — zapisz prawdziwe dane z LCU do localStorage!
   if (!client) {
     const demo = loadDemoSquad();
     const accIdx = demo.accounts.findIndex((a) => a.id === account.id);
+    let resultRankLabel = "Unranked";
+    let resultStatus: AccountSyncResult["status"] = "NO_RANKED_DATA";
+
     if (accIdx >= 0) {
       const prev = demo.accounts[accIdx];
       let nextAcc: RiotAccount = {
@@ -813,8 +962,8 @@ export async function syncSingleAccountViaLcu(
         puuid,
         game_name: gameName,
         tag_line: tagLine,
-        profile_icon_id: iconId,
-        summoner_level: level,
+        profile_icon_id: Math.round(iconId),
+        summoner_level: Math.round(level),
         last_synced_at: new Date().toISOString(),
       };
 
@@ -861,13 +1010,23 @@ export async function syncSingleAccountViaLcu(
           flex_division: r.flexDivision,
           flex_lp: r.flexLp,
         };
+        resultRankLabel =
+          r.soloTier !== "UNRANKED"
+            ? formatRank(r.soloTier, r.soloDivision, r.soloLp)
+            : r.flexTier !== "UNRANKED"
+            ? `Flex: ${formatRank(r.flexTier, r.flexDivision, r.flexLp)}`
+            : "Unranked";
+        resultStatus =
+          r.soloTier !== "UNRANKED" || r.flexTier !== "UNRANKED"
+            ? "SYNCED"
+            : "UNRANKED";
       }
 
       demo.accounts[accIdx] = nextAcc;
     }
 
     const histLocal = await lcuGet(
-      `/lol-match-history/v1/products/lol/${encodeURIComponent(puuid)}/matches?begIndex=0&endIndex=12`
+      `/lol-match-history/v1/products/lol/${enc}/matches?begIndex=0&endIndex=12`
     );
     if (histLocal) {
       const parsedEntries = parseMatchHistory(histLocal, puuid);
@@ -881,27 +1040,117 @@ export async function syncSingleAccountViaLcu(
     }
 
     saveDemoSquad(demo);
-    return;
+    return {
+      accountId: account.id,
+      riotId: `${gameName}#${tagLine}`,
+      ok: resultStatus !== "NO_RANKED_DATA",
+      status: resultStatus,
+      rankLabel: resultRankLabel,
+      detail:
+        resultStatus === "NO_RANKED_DATA"
+          ? "Klient LoL nie zwrócił jeszcze statystyk rankingowych."
+          : `Zsynchronizowano (${resultRankLabel}).`,
+    };
   }
+
+  let syncResult: AccountSyncResult;
 
   if (rankedRaw) {
     const r = parseRankedStats(rankedRaw);
-    const { data: syncRes } = await client.rpc("sync_account_rank", {
-      p_account_id: account.id,
-      p_game_name: gameName,
-      p_tag_line: tagLine,
-      p_icon: iconId,
-      p_level: level,
-      p_tier: r.soloTier,
-      p_division: r.soloDivision,
-      p_lp: r.soloLp,
-      p_wins: r.soloWins,
-      p_losses: r.soloLosses,
-      p_lp_total: r.soloLpTotal,
-      p_flex_tier: r.flexTier,
-      p_flex_division: r.flexDivision,
-      p_flex_lp: r.flexLp,
-    });
+    const rankLabel =
+      r.soloTier !== "UNRANKED"
+        ? formatRank(r.soloTier, r.soloDivision, r.soloLp)
+        : r.flexTier !== "UNRANKED"
+        ? `Flex: ${formatRank(r.flexTier, r.flexDivision, r.flexLp)}`
+        : "Unranked";
+
+    const { data: syncRes, error: rpcError } = await client.rpc(
+      "sync_account_rank",
+      {
+        p_account_id: account.id,
+        p_game_name: gameName,
+        p_tag_line: tagLine,
+        p_icon: Math.round(iconId),
+        p_level: Math.round(level),
+        p_tier: r.soloTier,
+        p_division: r.soloDivision,
+        p_lp: Math.round(r.soloLp),
+        p_wins: Math.round(r.soloWins),
+        p_losses: Math.round(r.soloLosses),
+        p_lp_total: Math.round(r.soloLpTotal),
+        p_flex_tier: r.flexTier,
+        p_flex_division: r.flexDivision,
+        p_flex_lp: Math.round(r.flexLp),
+      }
+    );
+
+    if (rpcError || !syncRes) {
+      // Fallback bezpośredniego zapisu do riot_accounts (+ snapshot LP), gdyby RPC w Supabase zawiodło lub brakowało funkcji
+      const { error: directErr } = await client
+        .from("riot_accounts")
+        .update({
+          puuid,
+          game_name: gameName,
+          tag_line: tagLine,
+          profile_icon_id: Math.round(iconId),
+          summoner_level: Math.round(level),
+          solo_tier: r.soloTier,
+          solo_division: r.soloDivision,
+          solo_lp: Math.round(r.soloLp),
+          solo_wins: Math.round(r.soloWins),
+          solo_losses: Math.round(r.soloLosses),
+          solo_lp_total: Math.round(r.soloLpTotal),
+          peak_lp_total: Math.max(account.peak_lp_total, Math.round(r.soloLpTotal)),
+          flex_tier: r.flexTier,
+          flex_division: r.flexDivision,
+          flex_lp: Math.round(r.flexLp),
+          last_synced_at: new Date().toISOString(),
+        })
+        .eq("id", account.id);
+
+      if (directErr) {
+        return {
+          accountId: account.id,
+          riotId: `${gameName}#${tagLine}`,
+          ok: false,
+          status: "DB_ERROR",
+          rankLabel,
+          detail: `Błąd zapisu w Supabase: ${directErr.message}`,
+        };
+      }
+
+      if (r.soloLpTotal >= 0 && r.soloLpTotal !== account.solo_lp_total) {
+        const lpDelta =
+          account.solo_lp_total >= 0 ? r.soloLpTotal - account.solo_lp_total : 0;
+        const gamesDelta = Math.max(
+          0,
+          r.soloWins + r.soloLosses - (account.solo_wins + account.solo_losses)
+        );
+        await client.from("lp_snapshots").insert({
+          account_id: account.id,
+          tier: r.soloTier,
+          division: r.soloDivision,
+          lp: Math.round(r.soloLp),
+          lp_total: Math.round(r.soloLpTotal),
+          delta_lp: Math.round(lpDelta),
+          games_delta: gamesDelta,
+          wins: Math.round(r.soloWins),
+          losses: Math.round(r.soloLosses),
+        });
+      }
+    }
+
+    syncResult = {
+      accountId: account.id,
+      riotId: `${gameName}#${tagLine}`,
+      ok: true,
+      status:
+        r.soloTier !== "UNRANKED" || r.flexTier !== "UNRANKED"
+          ? "SYNCED"
+          : "UNRANKED",
+      rankLabel,
+      detail: `Zsynchronizowano (${rankLabel}).`,
+    };
 
     // Sprawdź czy wpadł awans rangi -> wyślij fanfary na Discorda!
     if (syncRes && settings.discordWebhookUrl.trim()) {
@@ -941,11 +1190,33 @@ export async function syncSingleAccountViaLcu(
         }).catch(() => {});
       }
     }
+  } else {
+    await client
+      .from("riot_accounts")
+      .update({
+        puuid,
+        game_name: gameName,
+        tag_line: tagLine,
+        profile_icon_id: Math.round(iconId),
+        summoner_level: Math.round(level),
+        last_synced_at: new Date().toISOString(),
+      })
+      .eq("id", account.id);
+
+    syncResult = {
+      accountId: account.id,
+      riotId: `${gameName}#${tagLine}`,
+      ok: false,
+      status: "NO_RANKED_DATA",
+      rankLabel: "Unranked",
+      detail:
+        "Pobrano profil konta, ale klient LoL nie zwrócił jeszcze danych rankingowych.",
+    };
   }
 
   // 3. Pobierz ostatnie 12 meczów pod Duo Synergy, KDA i winstreaki
   const histRaw = await lcuGet(
-    `/lol-match-history/v1/products/lol/${encodeURIComponent(puuid)}/matches?begIndex=0&endIndex=12`
+    `/lol-match-history/v1/products/lol/${enc}/matches?begIndex=0&endIndex=12`
   );
   if (histRaw) {
     const entries = parseMatchHistory(histRaw, puuid);
@@ -955,6 +1226,8 @@ export async function syncSingleAccountViaLcu(
         .upsert(entries, { onConflict: "game_id,puuid" });
     }
   }
+
+  return syncResult;
 }
 
 export async function syncLiveStateForCurrentSummoner(

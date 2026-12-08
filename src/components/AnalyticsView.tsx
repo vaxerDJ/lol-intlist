@@ -7,12 +7,13 @@ import {
   tierStyle,
   winrate,
 } from "../lib/ranks";
-import { getMemberAvatarUrl } from "../lib/champions";
+import { getMemberAvatarCandidates } from "../lib/champions";
 import {
   computeAccountAnalytics,
   computeDuoSynergy,
 } from "../lib/squadService";
 import { HeroLpChart } from "./HeroLpChart";
+import { SmartImg } from "./SmartImg";
 
 interface AnalyticsViewProps {
   squad: SquadData;
@@ -89,15 +90,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ squad }) => {
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex -space-x-2">
-                      <img
-                        src={getMemberAvatarUrl(pair.memberA)}
-                        alt=""
-                        className="w-8 h-8 rounded-full ring-2 ring-[#111114] object-cover"
+                      <SmartImg
+                        candidates={getMemberAvatarCandidates(pair.memberA)}
+                        className="w-8 h-8 rounded-full ring-2 ring-[#111114] object-cover object-top"
                       />
-                      <img
-                        src={getMemberAvatarUrl(pair.memberB)}
-                        alt=""
-                        className="w-8 h-8 rounded-full ring-2 ring-[#111114] object-cover"
+                      <SmartImg
+                        candidates={getMemberAvatarCandidates(pair.memberB)}
+                        className="w-8 h-8 rounded-full ring-2 ring-[#111114] object-cover object-top"
                       />
                     </div>
 

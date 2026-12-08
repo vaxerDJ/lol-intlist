@@ -39,8 +39,73 @@ export const CHAMPION_NAMES: Record<number, string> = {
   897: "K'Sante", 901: "Smolder", 902: "Milio", 910: "Hwei", 950: "Naafiri",
 };
 
+export const CHAMPION_KEYS: Record<number, string> = {
+  1: "Annie", 2: "Olaf", 3: "Galio", 4: "TwistedFate", 5: "XinZhao",
+  6: "Urgot", 7: "Leblanc", 8: "Vladimir", 9: "FiddleSticks", 10: "Kayle",
+  11: "MasterYi", 12: "Alistar", 13: "Ryze", 14: "Sion", 15: "Sivir",
+  16: "Soraka", 17: "Teemo", 18: "Tristana", 19: "Warwick", 20: "Nunu",
+  21: "MissFortune", 22: "Ashe", 23: "Tryndamere", 24: "Jax", 25: "Morgana",
+  26: "Zilean", 27: "Singed", 28: "Evelynn", 29: "Twitch", 30: "Karthus",
+  31: "Chogath", 32: "Amumu", 33: "Rammus", 34: "Anivia", 35: "Shaco",
+  36: "DrMundo", 37: "Sona", 38: "Kassadin", 39: "Irelia", 40: "Janna",
+  41: "Gangplank", 42: "Corki", 43: "Karma", 44: "Taric", 45: "Veigar",
+  48: "Trundle", 50: "Swain", 51: "Caitlyn", 53: "Blitzcrank", 54: "Malphite",
+  55: "Katarina", 56: "Nocturne", 57: "Maokai", 58: "Renekton", 59: "JarvanIV",
+  60: "Elise", 61: "Orianna", 62: "MonkeyKing", 63: "Brand", 64: "LeeSin",
+  67: "Vayne", 68: "Rumble", 69: "Cassiopeia", 72: "Skarner", 74: "Heimerdinger",
+  75: "Nasus", 76: "Nidalee", 77: "Udyr", 78: "Poppy", 79: "Gragas",
+  80: "Pantheon", 81: "Ezreal", 82: "Mordekaiser", 83: "Yorick", 84: "Akali",
+  85: "Kennen", 86: "Garen", 89: "Leona", 90: "Malzahar", 91: "Talon",
+  92: "Riven", 96: "KogMaw", 98: "Shen", 99: "Lux", 101: "Xerath",
+  102: "Shyvana", 103: "Ahri", 104: "Graves", 105: "Fizz", 106: "Volibear",
+  107: "Rengar", 110: "Varus", 111: "Nautilus", 112: "Viktor", 113: "Sejuani",
+  114: "Fiora", 115: "Ziggs", 117: "Lulu", 119: "Draven", 120: "Hecarim",
+  121: "Khazix", 122: "Darius", 126: "Jayce", 127: "Lissandra", 131: "Diana",
+  133: "Quinn", 134: "Syndra", 136: "AurelionSol", 141: "Kayn", 142: "Zoe",
+  143: "Zyra", 145: "Kaisa", 147: "Seraphine", 150: "Gnar", 154: "Zac",
+  157: "Yasuo", 161: "Velkoz", 163: "Taliyah", 164: "Camille", 166: "Akshan",
+  200: "Belveth", 201: "Braum", 202: "Jhin", 203: "Kindred", 221: "Zeri",
+  222: "Jinx", 223: "TahmKench", 233: "Briar", 234: "Viego", 235: "Senna",
+  236: "Lucian", 238: "Zed", 240: "Kled", 245: "Ekko", 246: "Qiyana",
+  254: "Vi", 266: "Aatrox", 267: "Nami", 268: "Azir", 350: "Yuumi",
+  360: "Samira", 412: "Thresh", 420: "Illaoi", 421: "RekSai", 427: "Ivern",
+  429: "Kalista", 432: "Bard", 497: "Rakan", 498: "Xayah", 516: "Ornn",
+  517: "Sylas", 518: "Neeko", 523: "Aphelios", 526: "Rell", 555: "Pyke",
+  711: "Vex", 777: "Yone", 799: "Ambessa", 800: "Mel", 875: "Sett",
+  876: "Lillia", 887: "Gwen", 888: "Renata", 893: "Aurora", 895: "Nilah",
+  897: "KSante", 901: "Smolder", 902: "Milio", 910: "Hwei", 950: "Naafiri",
+};
+
 const CDRAGON_GAME_DATA =
   "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global";
+
+let ddragonVersion = "15.10.1";
+let ddragonVersionPromise: Promise<void> | null = null;
+
+function ensureLatestDDragonVersion(): void {
+  if (ddragonVersionPromise) return;
+  ddragonVersionPromise = fetch("https://ddragon.leagueoflegends.com/api/versions.json")
+    .then((r) => (r.ok ? (r.json() as Promise<unknown>) : null))
+    .then((arr) => {
+      if (Array.isArray(arr) && typeof arr[0] === "string" && arr[0].trim()) {
+        ddragonVersion = arr[0].trim();
+      }
+    })
+    .catch(() => {});
+}
+
+export function getChampionKey(championOrSkinId: number): string {
+  const champ =
+    championOrSkinId >= 1000
+      ? Math.floor(championOrSkinId / 1000)
+      : championOrSkinId;
+  if (CHAMPION_KEYS[champ]) return CHAMPION_KEYS[champ];
+  const rawName = CHAMPION_NAMES[champ] ?? "";
+  if (rawName) {
+    return rawName.replace(/[^A-Za-z0-9]/g, "");
+  }
+  return "Yasuo";
+}
 
 export function cdragonAssetPathToUrl(lcuAssetPath: string): string {
   const clean = lcuAssetPath
@@ -50,16 +115,38 @@ export function cdragonAssetPathToUrl(lcuAssetPath: string): string {
   return `${CDRAGON_GAME_DATA}/default/${clean}`;
 }
 
+export function getDDragonChampionIconUrl(championOrSkinId: number): string {
+  const champ =
+    championOrSkinId >= 1000
+      ? Math.floor(championOrSkinId / 1000)
+      : championOrSkinId;
+  const key = getChampionKey(champ);
+  return `https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/img/champion/${key}.png`;
+}
+
+export function getCDragonChampionIconUrl(championOrSkinId: number): string {
+  if (!championOrSkinId || championOrSkinId <= 0) {
+    return `${CDRAGON_GAME_DATA}/default/v1/champion-icons/-1.png`;
+  }
+  const champ =
+    championOrSkinId >= 1000
+      ? Math.floor(championOrSkinId / 1000)
+      : championOrSkinId;
+  return `${CDRAGON_GAME_DATA}/default/v1/champion-icons/${champ}.png`;
+}
+
 export function getSkinSplashUrl(
   championId: number,
   skinId?: number | null
 ): string {
   const champ = championId && championId > 0 ? championId : 157;
-  const resolvedSkin =
+  const skinNum =
     skinId && skinId >= 1000 && Math.floor(skinId / 1000) === champ
-      ? skinId
-      : champ * 1000;
-  return `${CDRAGON_GAME_DATA}/default/v1/champion-splashes/${champ}/${resolvedSkin}.jpg`;
+      ? skinId % 1000
+      : 0;
+  return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${getChampionKey(
+    champ
+  )}_${skinNum}.jpg`;
 }
 
 export function getSkinTileUrl(
@@ -67,11 +154,16 @@ export function getSkinTileUrl(
   skinId?: number | null
 ): string {
   const champ = championId && championId > 0 ? championId : 157;
-  const resolvedSkin =
+  const skinNum =
     skinId && skinId >= 1000 && Math.floor(skinId / 1000) === champ
-      ? skinId
-      : champ * 1000;
-  return `${CDRAGON_GAME_DATA}/default/v1/champion-tiles/${champ}/${resolvedSkin}.jpg`;
+      ? skinId % 1000
+      : 0;
+  if (skinNum > 0) {
+    return `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${getChampionKey(
+      champ
+    )}_${skinNum}.jpg`;
+  }
+  return getDDragonChampionIconUrl(champ);
 }
 
 export function getChampionIconUrl(championOrSkinId: number): string {
@@ -82,7 +174,26 @@ export function getChampionIconUrl(championOrSkinId: number): string {
     const champId = Math.floor(championOrSkinId / 1000);
     return getSkinTileUrl(champId, championOrSkinId);
   }
-  return `${CDRAGON_GAME_DATA}/default/v1/champion-icons/${championOrSkinId}.png`;
+  const baseKey = CHAMPION_KEYS[championOrSkinId];
+  return baseKey
+    ? getDDragonChampionIconUrl(championOrSkinId)
+    : getCDragonChampionIconUrl(championOrSkinId);
+}
+
+export function getChampionIconCandidates(championOrSkinId: number): string[] {
+  if (!championOrSkinId || championOrSkinId <= 0) {
+    return [`${CDRAGON_GAME_DATA}/default/v1/champion-icons/-1.png`];
+  }
+  const baseChamp =
+    championOrSkinId >= 1000
+      ? Math.floor(championOrSkinId / 1000)
+      : championOrSkinId;
+  const list = [
+    getChampionIconUrl(championOrSkinId),
+    getDDragonChampionIconUrl(baseChamp),
+    getCDragonChampionIconUrl(baseChamp),
+  ];
+  return [...new Set(list.filter(Boolean))];
 }
 
 export function getChampionSplashUrl(
@@ -101,6 +212,33 @@ export function getChampionName(championOrSkinId: number): string {
   return CHAMPION_NAMES[id] ?? `Champ #${id}`;
 }
 
+export function getMemberAvatarCandidates(
+  member: SquadMember,
+  memberAccounts?: RiotAccount[]
+): string[] {
+  const candidates: string[] = [];
+  const custom = member.avatar_custom_url?.trim();
+  if (custom && /^https?:\/\//i.test(custom)) {
+    candidates.push(custom);
+  }
+  if (member.avatar_icon_id && member.avatar_icon_id > 0) {
+    candidates.push(profileIconUrl(member.avatar_icon_id));
+  }
+  const tileUrl = member.avatar_tile_url?.trim();
+  if (tileUrl && /^https?:\/\//i.test(tileUrl)) {
+    candidates.push(tileUrl);
+  }
+  candidates.push(
+    ...getChampionIconCandidates(member.avatar_champion_id || 157)
+  );
+  const firstAccIcon = memberAccounts?.find((a) => a.profile_icon_id > 0)
+    ?.profile_icon_id;
+  if (firstAccIcon) {
+    candidates.push(profileIconUrl(firstAccIcon));
+  }
+  return [...new Set(candidates.filter(Boolean))];
+}
+
 /**
  * Zwraca właściwy URL awatara profilu gracza (własny URL -> ikona przywoływacza -> portret postaci/skina).
  */
@@ -108,27 +246,10 @@ export function getMemberAvatarUrl(
   member: SquadMember,
   memberAccounts?: RiotAccount[]
 ): string {
-  const custom = member.avatar_custom_url?.trim();
-  if (custom && /^https?:\/\//i.test(custom)) {
-    return custom;
-  }
-  if (member.avatar_icon_id && member.avatar_icon_id > 0) {
-    return profileIconUrl(member.avatar_icon_id);
-  }
-  if (member.avatar_champion_id && member.avatar_champion_id > 0) {
-    return getChampionIconUrl(member.avatar_champion_id);
-  }
-  const firstAccIcon = memberAccounts?.find((a) => a.profile_icon_id > 0)?.profile_icon_id;
-  if (firstAccIcon) {
-    return profileIconUrl(firstAccIcon);
-  }
-  return getChampionIconUrl(157);
+  return getMemberAvatarCandidates(member, memberAccounts)[0];
 }
 
-/**
- * Zwraca URL pełnego splash artu (postaci + skina) ustawionego na banerze profilu gracza.
- */
-export function getMemberBannerUrl(member: SquadMember): string {
+export function getMemberBannerCandidates(member: SquadMember): string[] {
   const baseChampFromAvatar =
     member.avatar_champion_id >= 1000
       ? Math.floor(member.avatar_champion_id / 1000)
@@ -137,7 +258,22 @@ export function getMemberBannerUrl(member: SquadMember): string {
     member.banner_champion_id && member.banner_champion_id > 0
       ? member.banner_champion_id
       : baseChampFromAvatar;
-  return getSkinSplashUrl(bannerChamp, member.banner_skin_id);
+
+  const list: string[] = [];
+  const savedSplash = member.banner_splash_url?.trim();
+  if (savedSplash && /^https?:\/\//i.test(savedSplash)) {
+    list.push(savedSplash);
+  }
+  list.push(getSkinSplashUrl(bannerChamp, member.banner_skin_id));
+  list.push(getSkinSplashUrl(bannerChamp, bannerChamp * 1000));
+  return [...new Set(list.filter(Boolean))];
+}
+
+/**
+ * Zwraca URL pełnego splash artu (postaci + skina) ustawionego na banerze profilu gracza.
+ */
+export function getMemberBannerUrl(member: SquadMember): string {
+  return getMemberBannerCandidates(member)[0];
 }
 
 export interface ChampionOption {
@@ -170,6 +306,7 @@ export function getStaticChampionOptions(): ChampionOption[] {
 }
 
 export async function fetchAllChampions(): Promise<ChampionOption[]> {
+  ensureLatestDDragonVersion();
   if (cachedChampionsList) return cachedChampionsList;
 
   const merged = new Map<number, string>();
@@ -196,9 +333,13 @@ export async function fetchAllChampions(): Promise<ChampionOption[]> {
           const rec = item as Record<string, unknown>;
           const id = Number(rec.id ?? 0);
           const name = String(rec.name ?? "").trim();
+          const alias = typeof rec.alias === "string" ? rec.alias.trim() : "";
           if (id > 0 && name && name.toLowerCase() !== "none") {
             merged.set(id, name);
             CHAMPION_NAMES[id] = name;
+            if (alias && !CHAMPION_KEYS[id]) {
+              CHAMPION_KEYS[id] = alias;
+            }
           }
         }
       }
