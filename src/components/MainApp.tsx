@@ -841,7 +841,7 @@ export const MainApp: React.FC = () => {
     },
     {
       id: "profiles",
-      label: "Konta",
+      label: "Profile",
       icon: Users,
       badge: (
         <span className="text-[11px] text-zinc-500 font-mono-code">
@@ -1139,6 +1139,7 @@ export const MainApp: React.FC = () => {
                 {activeTab === "profiles" && (
                   <ProfilesView
                     squad={squad}
+                    intListPlayers={players}
                     activeMemberId={settings.activeMemberId}
                     lcu={lcu}
                     syncingAll={syncingAll}
@@ -1148,7 +1149,8 @@ export const MainApp: React.FC = () => {
                     onAddAccount={handleAddAccount}
                     onRemoveAccount={handleRemoveAccount}
                     onUpdateProfile={handleUpdateMemberProfile}
-                    onOpenFullProfile={openMemberProfile}
+                    snipeTargetMemberId={snipeConfig?.targetMemberId ?? null}
+                    onToggleSnipe={(m) => handleArmSnipe(m)}
                   />
                 )}
 

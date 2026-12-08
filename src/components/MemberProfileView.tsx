@@ -60,7 +60,7 @@ interface MemberProfileViewProps {
   lcu: LcuSnapshot;
   syncingAll?: boolean;
   onSyncAll?: () => void;
-  onBack: () => void;
+  onBack?: () => void;
   onSelectMemberById: (memberId: string) => void;
   onSetAsMe: (member: SquadMember) => void;
   onAddAccount: (input: {
@@ -229,6 +229,99 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       }));
   }, [memberAccounts, squad.entries]);
 
+  const memberTopChamps = useMemo(() => {
+    const puuidSet = new Set(
+      memberAccounts.map((a) => a.puuid).filter((p): p is string => Boolean(p))
+    );
+    const byChamp = new Map<
+      number,
+      { games: number; wins: number; k: number; d: number; a: number; cs: number }
+    >();
+    for (const e of squad.entries) {
+      if (!puuidSet.has(e.puuid) || !e.champion_id) continue;
+      const cur = byChamp.get(e.champion_id) ?? {
+        games: 0,
+        wins: 0,
+        k: 0,
+        d: 0,
+        a: 0,
+        cs: 0,
+      };
+      cur.games += 1;
+      if (e.win) cur.wins += 1;
+      cur.k += e.kills;
+      cur.d += e.deaths;
+      cur.a += e.assists;
+      cur.cs += e.cs;
+      byChamp.set(e.champion_id, cur);
+    }
+    return [...byChamp.entries()]
+      .sort((a, b) => b[1].games - a[1].games)
+      .slice(0, 5)
+      .map(([championId, st]) => ({
+        championId,
+        games: st.games,
+        wins: st.wins,
+        losses: st.games - st.wins,
+        wr: Math.round((st.wins / st.games) * 100),
+        kda: ((st.k + st.a) / Math.max(1, st.d)).toFixed(2),
+        avgCs: Math.round(st.cs / st.games),
+      }));
+  }, [memberAccounts, squad.entries]);
+
+  const liveMemberBadge = useMemo(() => {
+    const nowMs = Date.now();
+    const fresh = memberAccounts.filter(
+      (a) => nowMs - new Date(a.live_updated_at).getTime() <= 45 * 60 * 1000
+    );
+    const priority: Array<{
+      status: string;
+      label: string;
+      dotCls: string;
+      badgeCls: string;
+    }> = [
+      {
+        status: "IN_QUEUE",
+        label: "W kolejce",
+        dotCls: "bg-amber-400 animate-pulse",
+        badgeCls: "bg-amber-500/20 border-amber-400/40 text-amber-200",
+      },
+      {
+        status: "CHAMP_SELECT",
+        label: "Champ Select",
+        dotCls: "bg-indigo-400 animate-pulse",
+        badgeCls: "bg-indigo-500/20 border-indigo-400/40 text-indigo-200",
+      },
+      {
+        status: "IN_GAME",
+        label: "W grze",
+        dotCls: "bg-emerald-400",
+        badgeCls: "bg-emerald-500/20 border-emerald-400/40 text-emerald-200",
+      },
+      {
+        status: "LOBBY",
+        label: "W lobby",
+        dotCls: "bg-sky-400",
+        badgeCls: "bg-sky-500/20 border-sky-400/40 text-sky-200",
+      },
+      {
+        status: "ONLINE",
+        label: "Online",
+        dotCls: "bg-emerald-400/80",
+        badgeCls: "bg-black/55 border-white/15 text-zinc-200",
+      },
+    ];
+    for (const p of priority) {
+      if (fresh.some((a) => a.live_status === p.status)) return p;
+    }
+    return null;
+  }, [memberAccounts]);
+
+  const maxLevel = useMemo(
+    () => Math.max(0, ...memberAccounts.map((a) => a.summoner_level || 0)),
+    [memberAccounts]
+  );
+
   const myDuos = useMemo(() => {
     return computeDuoSynergy(squad)
       .filter((p) => p.memberA.id === member.id || p.memberB.id === member.id)
@@ -298,99 +391,106 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     }
   };
 
+  const handleAddLoggedLcuAccount = async () => {
+    if (!lcu.currentSummoner || lcu.isMock) return;
+    if (!verifyPin()) return;
+    const idx = lcu.currentSummoner.lastIndexOf("#");
+    if (idx <= 0) return;
+
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const syncRes = await onAddAccount({
+        memberId: member.id,
+        gameName: lcu.currentSummoner.slice(0, idx),
+        tagLine: lcu.currentSummoner.slice(idx + 1),
+        region: lcu.region || "EUNE",
+        accountKind: memberAccounts.length === 0 ? "MAIN" : "SMURF",
+        knownPuuid: lcu.currentPuuid,
+      });
+      setShowAddForm(false);
+      setFeedback(
+        syncRes
+          ? {
+              type: syncRes.ok ? "ok" : "warn",
+              msg: `Podpięto ${lcu.currentSummoner} — ${syncRes.detail}`,
+            }
+          : {
+              type: "ok",
+              msg: `Podpięto konto ${lcu.currentSummoner}.`,
+            }
+      );
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        msg: err instanceof Error ? err.message : "Konto jest już podpięte.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const bestAccountWr = bestAccount
+    ? winrate(bestAccount.account.solo_wins, bestAccount.account.solo_losses)
+    : null;
+  const bestProgressPct = bestAccount
+    ? bestAccount.account.solo_tier === "UNRANKED"
+      ? 0
+      : isApex(bestAccount.account.solo_tier)
+      ? 100
+      : Math.min(100, Math.max(4, bestAccount.account.solo_lp))
+    : 0;
+
   return (
     <div className="space-y-5">
-      {/* Nawigacja górna */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={onBack}
-          className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
-          <span>Wróć</span>
-        </button>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {onSyncAll && (
-            <button
-              onClick={onSyncAll}
-              disabled={!(lcu.connected && !lcu.isMock) || syncingAll}
-              className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40"
-              title="Pobierz aktualne rangi, LP i mecze z włączonego klienta LoL"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${syncingAll ? "animate-spin" : ""}`}
-                strokeWidth={1.5}
-              />
-              <span>Synchronizuj z LoL</span>
-            </button>
-          )}
-
-          {onToggleSnipe && (
-            <button
-              onClick={() => onToggleSnipe(member)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-all duration-150 ease-out ${
-                isSnipingMember
-                  ? "bg-indigo-500/15 border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/25"
-                  : "btn-secondary-sleek"
-              }`}
-              title="Automatycznie wrzuć Cię do kolejki, gdy ta osoba kliknie Znajdź Mecz w LoL"
-            >
-              <Crosshair className="w-3.5 h-3.5" strokeWidth={1.5} />
-              <span>{isSnipingMember ? "Snajp aktywny" : "Snajpuj w Q"}</span>
-            </button>
-          )}
-
+      {onBack && (
+        <div className="flex items-center justify-between">
           <button
-            onClick={() => setCustomizerOpen(true)}
+            onClick={onBack}
             className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
           >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-300" strokeWidth={1.5} />
-            <span>Banner i awatar</span>
-          </button>
-
-          <button
-            onClick={() => onSetAsMe(member)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-all duration-150 ease-out ${
-              isActiveMe
-                ? "bg-white/[0.07] border-white/15 text-zinc-100"
-                : "btn-secondary-sleek"
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>{isActiveMe ? "Twój profil" : "Ustaw jako mój"}</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setAccountKind(memberAccounts.length === 0 ? "MAIN" : "SMURF");
-              setShowAddForm(!showAddForm);
-            }}
-            className="btn-primary-sleek px-3.5 py-1.5 font-medium text-xs inline-flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>Podepnij konto</span>
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Wróć</span>
           </button>
         </div>
-      </div>
+      )}
 
-      {/* HERO BANNER z pełnym splash artem wybranej postaci/skina i awatarem profilu */}
+      {/* HERO BANNER — spójny widok profilu w stylu klienta LoL / Deeplol */}
       <div
         style={{
           backgroundImage: `radial-gradient(100% 120% at 95% 0%, ${bestStyle.ambientHex} 0%, rgba(17,17,20,0) 65%)`,
         }}
         className="surface-card relative overflow-hidden"
       >
-        <div className="relative h-40 sm:h-44 w-full overflow-hidden bg-[#09090B]">
+        <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#09090B]">
           <SmartImg
             candidates={getMemberBannerCandidates(member)}
             className="w-full h-full object-cover object-[center_22%]"
             loading="eager"
             hideOnFail
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#111114] via-[#111114]/45 to-black/15 pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#111114]/70 via-transparent to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#111114] via-[#111114]/50 to-black/20 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#111114]/75 via-transparent to-transparent pointer-events-none" />
 
+          {/* Lewy górny róg banera: status na żywo + oznaczenie "Twój profil" */}
+          <div className="absolute top-3 left-4 flex items-center gap-2 flex-wrap">
+            {liveMemberBadge && (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border backdrop-blur-md text-[11px] font-medium ${liveMemberBadge.badgeCls}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${liveMemberBadge.dotCls}`} />
+                {liveMemberBadge.label}
+              </span>
+            )}
+            {isActiveMe && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 backdrop-blur-md text-[11px] font-medium text-emerald-200">
+                <UserCheck className="w-3 h-3" strokeWidth={1.75} />
+                Twój profil
+              </span>
+            )}
+          </div>
+
+          {/* Prawy górny róg banera: aktywny skin -> otwiera edytor */}
           <button
             type="button"
             onClick={() => setCustomizerOpen(true)}
@@ -406,28 +506,33 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           </button>
         </div>
 
-        <div className="relative px-6 pb-5 -mt-10 space-y-5">
+        <div className="relative px-6 pb-5 -mt-12 space-y-4">
           <div className="flex items-end justify-between gap-4 flex-wrap">
             <div className="flex items-end gap-4">
               <button
                 type="button"
                 onClick={() => setCustomizerOpen(true)}
                 title="Kliknij, aby zmienić awatar lub banner skina"
-                className="group relative shrink-0 rounded-xl focus:outline-none ring-2 ring-[#111114]"
+                className="group relative shrink-0 rounded-2xl focus:outline-none"
               >
                 <SmartImg
                   candidates={getMemberAvatarCandidates(member, memberAccounts)}
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl ring-1 ring-white/25 object-cover object-top bg-zinc-900 group-hover:ring-indigo-400/60 transition"
+                  className={`w-20 h-20 rounded-2xl border-2 ${bestStyle.ring} ring-2 ring-[#111114] object-cover object-top bg-zinc-900 group-hover:ring-indigo-400/70 transition`}
                   loading="eager"
                 />
-                <span className="absolute inset-0 rounded-xl bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-medium text-white transition">
+                {maxLevel > 0 && (
+                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-md bg-[#09090B] border border-white/15 font-num text-[10px] font-semibold text-zinc-200 whitespace-nowrap">
+                    Lvl {maxLevel}
+                  </span>
+                )}
+                <span className="absolute inset-0 rounded-2xl bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-medium text-white transition">
                   Edytuj
                 </span>
               </button>
 
-              <div className="space-y-1.5 pb-0.5">
+              <div className="space-y-1.5 pb-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
+                  <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">
                     {member.nickname}
                   </h1>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/55 backdrop-blur-sm border border-white/[0.12] text-xs font-medium text-zinc-200">
@@ -453,23 +558,110 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             </div>
 
             {bestAccount && (
-              <div className="flex items-center gap-3 pb-0.5">
-                <div className="text-right">
+              <div className="flex items-center gap-3.5 pb-0.5">
+                <div className="text-right space-y-1">
                   <div className="text-[11px] text-zinc-400">Najwyższa ranga</div>
-                  <div className={`text-base font-semibold font-num ${bestStyle.text}`}>
+                  <div className={`text-base font-semibold font-num leading-none ${bestStyle.text}`}>
                     {formatRank(
                       bestAccount.account.solo_tier,
                       bestAccount.account.solo_division,
                       bestAccount.account.solo_lp
                     )}
                   </div>
-                  <div className="text-[11px] text-zinc-500 font-mono-code">
-                    {bestAccount.account.game_name}#{bestAccount.account.tag_line}
+                  <div className="flex items-center justify-end gap-2 text-[11px] text-zinc-400 font-num">
+                    <span className="truncate max-w-[140px]">
+                      {bestAccount.account.game_name}#{bestAccount.account.tag_line}
+                    </span>
+                    {bestAccountWr !== null && <span>· {bestAccountWr}% WR</span>}
                   </div>
+                  {bestAccount.account.solo_tier !== "UNRANKED" && (
+                    <div className="h-[3px] w-36 ml-auto rounded-full bg-white/[0.08] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${bestStyle.bar}`}
+                        style={{ width: `${bestProgressPct}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
-                <RankCrest tier={bestAccount.account.solo_tier} size="lg" />
+                <RankCrest tier={bestAccount.account.solo_tier} size="xl" />
               </div>
             )}
+          </div>
+
+          {/* Pasek akcji profilu (jednolity zarówno dla swojego profilu, jak i kolegów) */}
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setCustomizerOpen(true)}
+                className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-indigo-300" strokeWidth={1.5} />
+                <span>Edytuj wygląd</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountKind(memberAccounts.length === 0 ? "MAIN" : "SMURF");
+                  setShowAddForm(!showAddForm);
+                }}
+                className="btn-primary-sleek px-3.5 py-1.5 font-medium text-xs inline-flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Podepnij konto</span>
+              </button>
+
+              {onSyncAll && (
+                <button
+                  type="button"
+                  onClick={onSyncAll}
+                  disabled={!(lcu.connected && !lcu.isMock) || syncingAll}
+                  className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40"
+                  title="Pobierz aktualne rangi, LP i mecze z włączonego klienta LoL"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${syncingAll ? "animate-spin" : ""}`}
+                    strokeWidth={1.5}
+                  />
+                  <span>Synchronizuj z LoL</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {!isActiveMe && onToggleSnipe && (
+                <button
+                  type="button"
+                  onClick={() => onToggleSnipe(member)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-all duration-150 ease-out ${
+                    isSnipingMember
+                      ? "bg-indigo-500/15 border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/25"
+                      : "btn-secondary-sleek"
+                  }`}
+                  title="Automatycznie wrzuć Cię do kolejki, gdy ta osoba kliknie Znajdź Mecz w LoL"
+                >
+                  <Crosshair className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>{isSnipingMember ? "Snajp aktywny" : "Snajpuj w Q"}</span>
+                </button>
+              )}
+
+              {!isActiveMe ? (
+                <button
+                  type="button"
+                  onClick={() => onSetAsMe(member)}
+                  className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                >
+                  <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Ustaw jako mój</span>
+                </button>
+              ) : (
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-[11px] font-medium text-emerald-300 inline-flex items-center gap-1.5">
+                  <Check className="w-3 h-3" strokeWidth={1.75} />
+                  <span>Twój aktywny profil</span>
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Statystyki zbiorcze oddzielone cienką linią (zero card-in-card) */}
@@ -491,6 +683,14 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                   ({totalWins}W {totalLosses}L)
                 </span>
               </div>
+              {combinedWr !== null && (
+                <div className="h-[3px] w-28 rounded-full bg-rose-500/35 mt-1.5 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 rounded-full"
+                    style={{ width: `${combinedWr}%` }}
+                  />
+                </div>
+              )}
             </div>
             <div>
               <div className="text-[11px] text-zinc-500">Bilans dzisiaj</div>
@@ -507,22 +707,42 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-zinc-500">Najczęstsze Duo</div>
-              <div className="text-sm font-semibold text-zinc-100 mt-0.5 truncate">
-                {myDuos[0] ? (
-                  <button
-                    onClick={() => onSelectMemberById(myDuos[0].partner.id)}
-                    className="hover:text-indigo-300 transition-colors duration-150"
-                  >
-                    {myDuos[0].partner.nickname}{" "}
-                    <span className="font-num text-xs text-zinc-400">
-                      ({myDuos[0].winrate}%)
-                    </span>
-                  </button>
-                ) : (
-                  <span className="text-zinc-500 font-normal text-xs">Brak</span>
-                )}
+              <div className="text-[11px] text-zinc-500">
+                {memberTopChamps.length > 0 ? "Główne postacie" : "Najczęstsze Duo"}
               </div>
+              {memberTopChamps.length > 0 ? (
+                <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center -space-x-1.5">
+                    {memberTopChamps.slice(0, 3).map((ch) => (
+                      <SmartImg
+                        key={ch.championId}
+                        candidates={getChampionIconCandidates(ch.championId)}
+                        className="w-6 h-6 rounded-full ring-2 ring-[#111114] object-cover"
+                        title={`${getChampionName(ch.championId)} · ${ch.wr}% WR (${ch.games}g)`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-num text-zinc-300 truncate">
+                    {getChampionName(memberTopChamps[0].championId)} · {memberTopChamps[0].wr}%
+                  </span>
+                </div>
+              ) : (
+                <div className="text-sm font-semibold text-zinc-100 mt-0.5 truncate">
+                  {myDuos[0] ? (
+                    <button
+                      onClick={() => onSelectMemberById(myDuos[0].partner.id)}
+                      className="hover:text-indigo-300 transition-colors duration-150"
+                    >
+                      {myDuos[0].partner.nickname}{" "}
+                      <span className="font-num text-xs text-zinc-400">
+                        ({myDuos[0].winrate}%)
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="text-zinc-500 font-normal text-xs">Brak</span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -534,8 +754,20 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           onSubmit={handleAddSubmit}
           className="surface-card p-4 space-y-3"
         >
-          <div className="text-xs font-medium text-zinc-200">
-            Podepnij konto League of Legends do profilu {member.nickname}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="text-xs font-medium text-zinc-200">
+              Podepnij konto League of Legends do profilu {member.nickname}
+            </div>
+            {lcu.connected && lcu.currentSummoner && !lcu.isMock && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleAddLoggedLcuAccount()}
+                className="btn-secondary-sleek px-2.5 py-1 text-xs font-medium disabled:opacity-40"
+              >
+                + Podepnij zalogowane ({lcu.currentSummoner})
+              </button>
+            )}
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
             <input
@@ -885,8 +1117,60 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           )}
         </div>
 
-        {/* Prawa kolumna: Duo + Zgłoszeni */}
+        {/* Prawa kolumna: Pula championów + Duo + Zgłoszeni */}
         <div className="space-y-4">
+          <div className="surface-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-zinc-200">
+                Pula championów
+              </h3>
+              <span className="text-[11px] font-num text-zinc-500">
+                {memberTopChamps.length}
+              </span>
+            </div>
+            {memberTopChamps.length === 0 ? (
+              <p className="text-xs text-zinc-500 p-4">Brak zsynchronizowanych gier.</p>
+            ) : (
+              <div className="divide-y divide-white/[0.05]">
+                {memberTopChamps.map((ch) => (
+                  <div
+                    key={ch.championId}
+                    className="px-4 py-2.5 hover:bg-[#18181C] flex items-center justify-between gap-2 text-xs transition-colors duration-150 ease-out"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <SmartImg
+                        candidates={getChampionIconCandidates(ch.championId)}
+                        className="w-7 h-7 rounded-lg ring-1 ring-white/10 object-cover shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-medium text-zinc-100 truncate">
+                          {getChampionName(ch.championId)}
+                        </div>
+                        <div className="text-[11px] text-zinc-500 font-num">
+                          {ch.games}g · {ch.avgCs} CS
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right font-num shrink-0">
+                      <div
+                        className={`font-semibold ${
+                          ch.wr >= 55
+                            ? "text-emerald-400"
+                            : ch.wr <= 45
+                            ? "text-rose-400"
+                            : "text-zinc-200"
+                        }`}
+                      >
+                        {ch.wr}% WR
+                      </div>
+                      <div className="text-[11px] text-zinc-500">{ch.kda} KDA</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="surface-card overflow-hidden">
             <div className="px-4 py-3 border-b border-white/[0.07]">
               <h3 className="text-xs font-semibold text-zinc-200">

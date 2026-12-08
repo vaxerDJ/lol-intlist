@@ -1,6 +1,6 @@
 [package]
 name = "lol-intlist"
-version = "2.5.0"
+version = "2.6.0"
 description = "Współdzielona Int Lista dla League of Legends (Reveal Companion)"
 authors = ["Team IntList"]
 edition = "2021"
