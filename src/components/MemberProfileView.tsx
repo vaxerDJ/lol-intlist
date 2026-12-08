@@ -6,6 +6,7 @@ import {
   Crosshair,
   Crown,
   Loader2,
+  Lock,
   Plus,
   RefreshCw,
   Sparkles,
@@ -57,6 +58,7 @@ interface MemberProfileViewProps {
   squad: SquadData;
   intListPlayers: TrackedPlayer[];
   isActiveMe: boolean;
+  hasActiveMember?: boolean;
   lcu: LcuSnapshot;
   syncingAll?: boolean;
   onSyncAll?: () => void;
@@ -82,6 +84,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   squad,
   intListPlayers,
   isActiveMe,
+  hasActiveMember = false,
   lcu,
   syncingAll = false,
   onSyncAll,
@@ -97,6 +100,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [showClaimPin, setShowClaimPin] = useState(false);
+  const [claimPin, setClaimPin] = useState("");
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
   const [riotIdText, setRiotIdText] = useState("");
   const [accountKind, setAccountKind] = useState<AccountKind>("SMURF");
   const [region, setRegion] = useState(lcu.region || "EUNE");
@@ -114,6 +121,70 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         .sort((a, b) => b.solo_lp_total - a.solo_lp_total),
     [squad.accounts, member.id]
   );
+
+  const lcuMatchesThisMember = useMemo(() => {
+    if (!lcu.connected) return false;
+    const summLower = lcu.currentSummoner?.trim().toLowerCase() ?? "";
+    return memberAccounts.some(
+      (a) =>
+        (lcu.currentPuuid && a.puuid === lcu.currentPuuid) ||
+        (summLower && `${a.game_name}#${a.tag_line}`.toLowerCase() === summLower)
+    );
+  }, [lcu.connected, lcu.currentPuuid, lcu.currentSummoner, memberAccounts]);
+
+  const handleClaimSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClaimError(null);
+
+    if (member.pin_hash) {
+      if (hashPin(claimPin) !== member.pin_hash) {
+        setClaimError("Nieprawidłowy PIN.");
+        return;
+      }
+      onSetAsMe(member);
+      setClaimPin("");
+      setShowClaimPin(false);
+      return;
+    }
+
+    if (lcuMatchesThisMember) {
+      onSetAsMe(member);
+      setShowClaimPin(false);
+      return;
+    }
+
+    if (claimPin.trim().length < 4) {
+      setClaimError("Ustaw PIN (min. 4 znaki).");
+      return;
+    }
+
+    setClaiming(true);
+    try {
+      await onUpdateProfile({
+        memberId: member.id,
+        nickname: member.nickname,
+        roleMain: member.role_main || "FILL",
+        avatarChampionId: member.avatar_champion_id || 157,
+        avatarIconId: member.avatar_icon_id ?? null,
+        avatarCustomUrl: member.avatar_custom_url ?? null,
+        avatarTileUrl: member.avatar_tile_url ?? null,
+        bannerChampionId: member.banner_champion_id || member.avatar_champion_id || 157,
+        bannerSkinId: member.banner_skin_id || (member.banner_champion_id || 157) * 1000,
+        bannerSkinName: member.banner_skin_name ?? null,
+        bannerSplashUrl: member.banner_splash_url ?? null,
+        newPinCode: claimPin.trim(),
+      });
+      onSetAsMe(member);
+      setClaimPin("");
+      setShowClaimPin(false);
+    } catch (err) {
+      setClaimError(
+        err instanceof Error ? err.message : "Nie udało się zapisać PIN-u."
+      );
+    } finally {
+      setClaiming(false);
+    }
+  };
 
   const enrichedAccounts = useMemo(
     () =>
@@ -490,45 +561,72 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             )}
           </div>
 
-          {/* Prawy górny róg banera: aktywny skin -> otwiera edytor */}
-          <button
-            type="button"
-            onClick={() => setCustomizerOpen(true)}
-            className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-zinc-200 transition"
-          >
-            <Sparkles className="w-3 h-3 text-indigo-300" strokeWidth={1.5} />
-            <span>
-              {member.banner_skin_name ||
-                getChampionName(
-                  member.banner_champion_id || member.avatar_champion_id
-                )}
+          {/* Prawy górny róg banera: aktywny skin */}
+          {isActiveMe ? (
+            <button
+              type="button"
+              onClick={() => setCustomizerOpen(true)}
+              className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-zinc-200 transition"
+            >
+              <Sparkles className="w-3 h-3 text-indigo-300" strokeWidth={1.5} />
+              <span>
+                {member.banner_skin_name ||
+                  getChampionName(
+                    member.banner_champion_id || member.avatar_champion_id
+                  )}
+              </span>
+            </button>
+          ) : (
+            <span className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/[0.10] text-[11px] font-medium text-zinc-300">
+              <Sparkles className="w-3 h-3 text-indigo-300" strokeWidth={1.5} />
+              <span>
+                {member.banner_skin_name ||
+                  getChampionName(
+                    member.banner_champion_id || member.avatar_champion_id
+                  )}
+              </span>
             </span>
-          </button>
+          )}
         </div>
 
         <div className="relative px-6 pb-5 -mt-14 space-y-4">
           <div className="flex items-end justify-between gap-4 flex-wrap">
             <div className="flex items-end gap-4">
-              <button
-                type="button"
-                onClick={() => setCustomizerOpen(true)}
-                title="Kliknij, aby zmienić awatar lub banner skina"
-                className="group relative shrink-0 rounded-2xl focus:outline-none"
-              >
-                <SmartImg
-                  candidates={getMemberAvatarCandidates(member, memberAccounts)}
-                  className={`w-24 h-24 rounded-2xl border-2 ${bestStyle.ring} ring-4 ring-[#101016] object-cover object-top bg-zinc-900 group-hover:ring-indigo-400/70 transition shadow-2xl shadow-black/70`}
-                  loading="eager"
-                />
-                {maxLevel > 0 && (
-                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#09090E] border border-white/15 font-num text-[10px] font-semibold text-zinc-100 whitespace-nowrap shadow-md">
-                    Lvl {maxLevel}
+              {isActiveMe ? (
+                <button
+                  type="button"
+                  onClick={() => setCustomizerOpen(true)}
+                  title="Kliknij, aby zmienić awatar lub banner skina"
+                  className="group relative shrink-0 rounded-2xl focus:outline-none"
+                >
+                  <SmartImg
+                    candidates={getMemberAvatarCandidates(member, memberAccounts)}
+                    className={`w-24 h-24 rounded-2xl border-2 ${bestStyle.ring} ring-4 ring-[#101016] object-cover object-top bg-zinc-900 group-hover:ring-indigo-400/70 transition shadow-2xl shadow-black/70`}
+                    loading="eager"
+                  />
+                  {maxLevel > 0 && (
+                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#09090E] border border-white/15 font-num text-[10px] font-semibold text-zinc-100 whitespace-nowrap shadow-md">
+                      Lvl {maxLevel}
+                    </span>
+                  )}
+                  <span className="absolute inset-0 rounded-2xl bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-medium text-white transition">
+                    Edytuj
                   </span>
-                )}
-                <span className="absolute inset-0 rounded-2xl bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-medium text-white transition">
-                  Edytuj
-                </span>
-              </button>
+                </button>
+              ) : (
+                <div className="relative shrink-0 rounded-2xl">
+                  <SmartImg
+                    candidates={getMemberAvatarCandidates(member, memberAccounts)}
+                    className={`w-24 h-24 rounded-2xl border-2 ${bestStyle.ring} ring-4 ring-[#101016] object-cover object-top bg-zinc-900 shadow-2xl shadow-black/70`}
+                    loading="eager"
+                  />
+                  {maxLevel > 0 && (
+                    <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#09090E] border border-white/15 font-num text-[10px] font-semibold text-zinc-100 whitespace-nowrap shadow-md">
+                      Lvl {maxLevel}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-1.5 pb-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -588,29 +686,33 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             )}
           </div>
 
-          {/* Pasek akcji profilu (jednolity zarówno dla swojego profilu, jak i kolegów) */}
+          {/* Pasek akcji profilu */}
           <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setCustomizerOpen(true)}
-                className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-300" strokeWidth={1.5} />
-                <span>Edytuj wygląd</span>
-              </button>
+              {isActiveMe && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setCustomizerOpen(true)}
+                    className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-300" strokeWidth={1.5} />
+                    <span>Edytuj wygląd</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountKind(memberAccounts.length === 0 ? "MAIN" : "SMURF");
-                  setShowAddForm(!showAddForm);
-                }}
-                className="btn-primary-sleek px-3.5 py-1.5 font-medium text-xs inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>Podepnij konto</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountKind(memberAccounts.length === 0 ? "MAIN" : "SMURF");
+                      setShowAddForm(!showAddForm);
+                    }}
+                    className="btn-primary-sleek px-3.5 py-1.5 font-medium text-xs inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>Podepnij konto</span>
+                  </button>
+                </>
+              )}
 
               {onSyncAll && (
                 <button
@@ -646,18 +748,61 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 </button>
               )}
 
-              {!isActiveMe && (
-                <button
-                  type="button"
-                  onClick={() => onSetAsMe(member)}
-                  className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
-                >
-                  <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>Ustaw jako mój</span>
-                </button>
-              )}
+              {!isActiveMe &&
+                (Boolean(member.pin_hash) ||
+                  lcuMatchesThisMember ||
+                  !hasActiveMember) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!member.pin_hash && lcuMatchesThisMember) {
+                        onSetAsMe(member);
+                      } else {
+                        setClaimError(null);
+                        setShowClaimPin(!showClaimPin);
+                      }
+                    }}
+                    className="btn-secondary-sleek px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.5} />
+                    <span>Zaloguj (PIN)</span>
+                  </button>
+                )}
             </div>
           </div>
+
+          {showClaimPin && !isActiveMe && (
+            <form
+              onSubmit={(e) => void handleClaimSubmit(e)}
+              className="pt-3 border-t border-white/[0.06] flex items-center gap-2 flex-wrap"
+            >
+              <input
+                type="password"
+                value={claimPin}
+                onChange={(e) => setClaimPin(e.target.value)}
+                placeholder={
+                  member.pin_hash
+                    ? `Wpisz PIN dla ${member.nickname}`
+                    : "Ustaw PIN (min. 4 znaki), aby zabezpieczyć profil"
+                }
+                className="flex-1 min-w-[210px] max-w-xs px-3 py-1.5 rounded-lg bg-[#09090B] border border-white/[0.10] focus:border-indigo-400/50 focus:outline-none text-xs text-white font-num"
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={claiming}
+                className="btn-primary-sleek px-3.5 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+              >
+                {claiming && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
+                )}
+                <span>{member.pin_hash ? "Potwierdź" : "Ustaw PIN i zaloguj"}</span>
+              </button>
+              {claimError && (
+                <span className="text-xs text-rose-400">{claimError}</span>
+              )}
+            </form>
+          )}
 
           {/* Statystyki zbiorcze oddzielone cienką linią (zero card-in-card) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/[0.06]">
@@ -744,7 +889,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
       </div>
 
       {/* Formularz podpinania konta */}
-      {showAddForm && (
+      {isActiveMe && showAddForm && (
         <form
           onSubmit={handleAddSubmit}
           className="surface-card p-4 space-y-3"
@@ -911,17 +1056,19 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      onClick={() => {
-                        if (verifyPin()) {
-                          void onRemoveAccount(account.id);
-                        }
-                      }}
-                      className="p-1.5 rounded-lg text-zinc-600 hover:text-rose-400 hover:bg-white/[0.04] transition-colors duration-150"
-                      title="Odepnij konto"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    </button>
+                    {isActiveMe && (
+                      <button
+                        onClick={() => {
+                          if (verifyPin()) {
+                            void onRemoveAccount(account.id);
+                          }
+                        }}
+                        className="p-1.5 rounded-lg text-zinc-600 hover:text-rose-400 hover:bg-white/[0.04] transition-colors duration-150"
+                        title="Odepnij konto"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      </button>
+                    )}
                   </div>
 
                   {/* Sekcja rangi i paska LP — bez ramki w ramce, oddzielona hairline separatorem */}
@@ -1272,14 +1419,16 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         </div>
       </div>
 
-      <ProfileCustomizerModal
-        isOpen={customizerOpen}
-        member={member}
-        memberAccounts={memberAccounts}
-        bestTier={bestAccount?.account.solo_tier || "UNRANKED"}
-        onClose={() => setCustomizerOpen(false)}
-        onSave={onUpdateProfile}
-      />
+      {isActiveMe && (
+        <ProfileCustomizerModal
+          isOpen={customizerOpen}
+          member={member}
+          memberAccounts={memberAccounts}
+          bestTier={bestAccount?.account.solo_tier || "UNRANKED"}
+          onClose={() => setCustomizerOpen(false)}
+          onSave={onUpdateProfile}
+        />
+      )}
     </div>
   );
 };

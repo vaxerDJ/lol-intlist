@@ -26,6 +26,7 @@ interface ProfilesViewProps {
   squad: SquadData;
   intListPlayers: TrackedPlayer[];
   activeMemberId: string;
+  hasActiveMember?: boolean;
   lcu: LcuSnapshot;
   syncingAll?: boolean;
   onSyncAll?: () => void;
@@ -60,6 +61,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   squad,
   intListPlayers,
   activeMemberId,
+  hasActiveMember = false,
   lcu,
   syncingAll = false,
   onSyncAll,
@@ -102,6 +104,10 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const handleCreateMemberSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNick.trim()) return;
+    if (newPin.trim().length < 4) {
+      setCreateError("Ustaw PIN (min. 4 znaki).");
+      return;
+    }
     setCreatingMember(true);
     setCreateError(null);
     try {
@@ -109,7 +115,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         nickname: newNick.trim(),
         roleMain: newRole,
         avatarChampionId: newAvatarChamp,
-        pinCode: newPin.trim() || undefined,
+        pinCode: newPin.trim(),
       });
       setSelectedId(created.id);
       onSelectActiveMember(created);
@@ -237,14 +243,16 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
 
             <div>
               <label className="block text-[11px] text-zinc-500 mb-1">
-                PIN zabezpieczający (opcjonalny)
+                PIN profilu (min. 4 znaki)
               </label>
               <input
                 type="password"
-                maxLength={8}
+                minLength={4}
+                maxLength={12}
+                required
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value)}
-                placeholder="Brak"
+                placeholder="np. 1234"
                 className="w-full px-3 py-2 rounded-lg bg-[#09090B] border border-white/10 text-xs text-white font-mono-code focus:outline-none"
               />
             </div>
@@ -303,6 +311,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           squad={squad}
           intListPlayers={intListPlayers}
           isActiveMe={activeMemberId === selectedMember.id}
+          hasActiveMember={hasActiveMember}
           lcu={lcu}
           syncingAll={syncingAll}
           onSyncAll={onSyncAll}

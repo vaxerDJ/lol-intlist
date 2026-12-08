@@ -100,6 +100,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
   const [loadingSkins, setLoadingSkins] = useState(false);
 
   const [pinInput, setPinInput] = useState("");
+  const [newPinInput, setNewPinInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -107,6 +108,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
     if (!isOpen) return;
     setErrorMsg(null);
     setPinInput("");
+    setNewPinInput("");
     setNickname(member.nickname);
     setRoleMain(member.role_main || "MIDDLE");
 
@@ -259,6 +261,11 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
       return;
     }
 
+    if (!member.pin_hash && newPinInput.trim() && newPinInput.trim().length < 4) {
+      setErrorMsg("PIN musi mieć co najmniej 4 znaki.");
+      return;
+    }
+
     setSaving(true);
     try {
       await onSave({
@@ -281,6 +288,10 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
         bannerSkinName: bannerSkinName.trim() || null,
         bannerSplashUrl:
           activeSkinObj?.splashUrl ?? getSkinSplashUrl(bannerChampId, bannerSkinId),
+        newPinCode:
+          !member.pin_hash && newPinInput.trim().length >= 4
+            ? newPinInput.trim()
+            : undefined,
       });
       onClose();
     } catch (err) {
@@ -771,6 +782,23 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {!member.pin_hash && tab === "avatar" && (
+              <div className="pt-2 border-t border-white/[0.06] max-w-xs">
+                <label className="block text-[11px] text-zinc-400 mb-1">
+                  Ustaw PIN zabezpieczający (min. 4 znaki)
+                </label>
+                <input
+                  type="password"
+                  minLength={4}
+                  maxLength={12}
+                  value={newPinInput}
+                  onChange={(e) => setNewPinInput(e.target.value)}
+                  placeholder="np. 1234"
+                  className="w-full px-3 py-1.5 rounded-lg bg-[#09090B] border border-white/[0.08] text-xs text-zinc-100 font-num focus:outline-none"
+                />
               </div>
             )}
 

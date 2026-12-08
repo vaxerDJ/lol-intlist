@@ -298,6 +298,7 @@ export interface UpdateMemberProfileInput {
   bannerSkinId: number;
   bannerSkinName: string | null;
   bannerSplashUrl?: string | null;
+  newPinCode?: string;
 }
 
 export async function updateSquadMemberProfile(
@@ -321,6 +322,7 @@ export async function updateSquadMemberProfile(
       : cleanBannerChamp * 1000;
   const cleanBannerName = input.bannerSkinName?.trim() || null;
   const cleanBannerSplash = input.bannerSplashUrl?.trim() || null;
+  const nextPinHash = input.newPinCode?.trim() ? hashPin(input.newPinCode) : undefined;
 
   // Zachowaj dokładne URL-e banera/kafelka w role_main (normalizeMemberRow wyodrębnia czystą rolę)
   const roleWithUrls = packRoleWithProfileMeta(cleanRole, {
@@ -342,6 +344,7 @@ export async function updateSquadMemberProfile(
         banner_champion_id: cleanBannerChamp,
         banner_skin_id: cleanBannerSkin,
         banner_skin_name: cleanBannerName,
+        ...(nextPinHash ? { pin_hash: nextPinHash } : {}),
       })
       .eq("id", input.memberId)
       .select("*")
@@ -372,6 +375,7 @@ export async function updateSquadMemberProfile(
         nickname: cleanNick,
         role_main: packedRole,
         avatar_champion_id: cleanAvatarChamp,
+        ...(nextPinHash ? { pin_hash: nextPinHash } : {}),
       })
       .eq("id", input.memberId)
       .select("*")
@@ -404,6 +408,7 @@ export async function updateSquadMemberProfile(
     banner_skin_id: cleanBannerSkin,
     banner_skin_name: cleanBannerName,
     banner_splash_url: cleanBannerSplash,
+    ...(nextPinHash ? { pin_hash: nextPinHash } : {}),
   };
   local.members[idx] = updated;
   saveLocalSquad(local);

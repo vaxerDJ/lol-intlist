@@ -623,15 +623,48 @@ export const MainApp: React.FC = () => {
     await refreshAllData(next);
   };
 
-  const handleSelectActiveMember = (member: SquadMember) => {
-    const next: AppSettings = {
-      ...settings,
-      activeMemberId: member.id,
-      authorName: member.nickname,
-    };
-    saveSettings(next);
-    setSettings(next);
-  };
+  const handleSelectActiveMember = useCallback((member: SquadMember) => {
+    setSettings((prev) => {
+      if (prev.activeMemberId === member.id && prev.authorName === member.nickname) {
+        return prev;
+      }
+      const next: AppSettings = {
+        ...prev,
+        activeMemberId: member.id,
+        authorName: member.nickname,
+      };
+      saveSettings(next);
+      return next;
+    });
+  }, []);
+
+  // Automatycznie wykryj Twój profil na podstawie konta zalogowanego w kliencie LoL
+  useEffect(() => {
+    if (!lcu.connected || (!lcu.currentPuuid && !lcu.currentSummoner)) return;
+    const summonerLower = lcu.currentSummoner?.trim().toLowerCase() ?? "";
+    const matchedAcc =
+      squad.accounts.find(
+        (a) => lcu.currentPuuid && a.puuid === lcu.currentPuuid
+      ) ??
+      (summonerLower
+        ? squad.accounts.find(
+            (a) => `${a.game_name}#${a.tag_line}`.toLowerCase() === summonerLower
+          )
+        : undefined);
+    if (!matchedAcc) return;
+    const owner = squad.members.find((m) => m.id === matchedAcc.member_id);
+    if (owner && settings.activeMemberId !== owner.id) {
+      handleSelectActiveMember(owner);
+    }
+  }, [
+    lcu.connected,
+    lcu.currentPuuid,
+    lcu.currentSummoner,
+    squad.accounts,
+    squad.members,
+    settings.activeMemberId,
+    handleSelectActiveMember,
+  ]);
 
   const handleToggleSound = () => {
     const next = { ...settings, soundEnabled: !settings.soundEnabled };
@@ -1184,6 +1217,7 @@ export const MainApp: React.FC = () => {
                 squad={squad}
                 intListPlayers={players}
                 isActiveMe={settings.activeMemberId === viewedMember.id}
+                hasActiveMember={Boolean(activeMember)}
                 lcu={lcu}
                 syncingAll={syncingAll}
                 onSyncAll={() => void handleSyncAllAccounts()}
@@ -1244,6 +1278,7 @@ export const MainApp: React.FC = () => {
                     squad={squad}
                     intListPlayers={players}
                     activeMemberId={settings.activeMemberId}
+                    hasActiveMember={Boolean(activeMember)}
                     lcu={lcu}
                     syncingAll={syncingAll}
                     onSyncAll={() => void handleSyncAllAccounts()}
