@@ -160,10 +160,20 @@ export const IntListView: React.FC<IntListViewProps> = ({
         <div className="space-y-2.5">
           {filtered.map((player) => {
             const fullRiotId = `${player.game_name}#${player.tag_line}`;
+            const maxSev = Math.max(
+              ...player.notes.map((n) => n.severity),
+              1
+            );
+            const accentCls =
+              maxSev >= 3
+                ? "border-l-2 border-l-rose-500"
+                : maxSev === 2
+                ? "border-l-2 border-l-amber-400"
+                : "border-l-2 border-l-zinc-500/60";
             return (
               <div
                 key={player.id}
-                className="surface-card p-4 space-y-3 hover:border-white/[0.12]"
+                className={`surface-card p-4 space-y-3 hover:border-white/[0.14] ${accentCls}`}
               >
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="space-y-0.5">

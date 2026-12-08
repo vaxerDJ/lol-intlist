@@ -53,8 +53,9 @@ export const RankCrest: React.FC<RankCrestProps> = ({
       ? "w-16 h-16"
       : "w-9 h-9";
 
+  const st = tierStyle(norm);
+
   if (idx >= candidates.length) {
-    const st = tierStyle(norm);
     return (
       <span
         className={`${dim} ${className} rounded-lg bg-[#18181C] border border-white/10 inline-flex items-center justify-center text-[10px] font-bold font-num shrink-0 ${st.text}`}
@@ -71,7 +72,7 @@ export const RankCrest: React.FC<RankCrestProps> = ({
       loading="lazy"
       draggable={false}
       onError={() => setIdx((prev) => prev + 1)}
-      className={`${dim} ${className} object-contain shrink-0 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]`}
+      className={`${dim} ${className} object-contain shrink-0 select-none ${st.glow}`}
     />
   );
 };

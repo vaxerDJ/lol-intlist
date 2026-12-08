@@ -149,14 +149,30 @@ export const QueueSniperCard: React.FC<QueueSniperCardProps> = ({
     });
 
   return (
-    <section className="surface-card overflow-hidden">
+    <section
+      className={`surface-card overflow-hidden transition-all duration-200 ${
+        snipeConfig
+          ? "border-indigo-400/35 shadow-[0_0_32px_-8px_rgba(99,102,241,0.36)]"
+          : ""
+      }`}
+    >
       {/* Nagłówek karty */}
-      <div className="px-5 py-4 border-b border-white/[0.06] flex items-start justify-between gap-4 flex-wrap">
+      <div
+        style={
+          snipeConfig
+            ? {
+                backgroundImage:
+                  "radial-gradient(90% 140% at 0% 0%, rgba(99,102,241,0.16) 0%, rgba(16,16,22,0) 65%)",
+              }
+            : undefined
+        }
+        className="px-5 py-4 border-b border-white/[0.06] flex items-start justify-between gap-4 flex-wrap"
+      >
         <div className="flex items-start gap-3">
           <div
             className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
               snipeConfig
-                ? "bg-indigo-500/15 border-indigo-400/35 text-indigo-300"
+                ? "bg-indigo-500/20 border-indigo-400/45 text-indigo-200 shadow-[0_0_16px_rgba(99,102,241,0.35)]"
                 : "bg-white/[0.04] border-white/[0.07] text-zinc-400"
             }`}
           >

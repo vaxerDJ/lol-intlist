@@ -16,7 +16,6 @@ import {
   formatRankShort,
   formatSignedLp,
   isApex,
-  profileIconUrl,
   tierStyle,
   timeAgo,
   winrate,
@@ -27,6 +26,7 @@ import {
   getMemberAvatarCandidates,
   getMemberBannerCandidates,
   getMemberBannerUrl,
+  getProfileIconCandidates,
   ROLE_LABELS,
   TAG_META,
 } from "../lib/champions";
@@ -239,31 +239,31 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             <div
               onClick={() => onSelectMember(topKing.member.id)}
               style={{
-                backgroundImage: `radial-gradient(130% 110% at 100% 0%, ${kingStyle.ambientHex} 0%, rgba(17,17,20,0) 68%)`,
+                backgroundImage: `radial-gradient(135% 115% at 100% 0%, ${kingStyle.ambientHex} 0%, rgba(16,16,22,0) 70%)`,
               }}
-              className="group surface-card-interactive relative overflow-hidden p-4 cursor-pointer flex-1 flex flex-col justify-between gap-4"
+              className="group hero-aura-card relative overflow-hidden p-4 cursor-pointer flex-1 flex flex-col justify-between gap-4 hover:border-white/[0.18] transition-all duration-200"
             >
-              {/* Subtelny splash art postaci/skina z profilu lidera w prawym tle */}
+              {/* Splash art postaci/skina z profilu lidera w prawym tle */}
               <SmartImg
                 candidates={getMemberBannerCandidates(topKing.member)}
-                className="absolute right-0 top-0 w-4/5 h-full object-cover object-[center_20%] opacity-45 group-hover:opacity-55 transition-opacity duration-150 pointer-events-none [mask-image:linear-gradient(to_left,black_30%,transparent_96%)]"
+                className="absolute right-0 top-0 w-4/5 h-full object-cover object-[center_20%] opacity-55 group-hover:opacity-65 group-hover:scale-[1.02] transition-all duration-300 pointer-events-none [mask-image:linear-gradient(to_left,black_35%,transparent_96%)]"
                 loading="eager"
                 hideOnFail
               />
 
-              {/* Wiersz 1: Tinted badge #1 Lider (bez białego klocka!) + Rola + strzałka */}
+              {/* Wiersz 1: Glowing #1 Lider badge + Rola + strzałka */}
               <div className="relative flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${kingStyle.badge}`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold backdrop-blur-md ${kingStyle.badge}`}
                   >
-                    <Crown className="w-3 h-3" strokeWidth={1.5} />
+                    <Crown className="w-3 h-3" strokeWidth={1.75} />
                     <span>#1 Lider</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-zinc-300">
                     <RoleIcon
                       role={topKing.member.role_main}
-                      className="w-3 h-3 text-zinc-400"
+                      className="w-3 h-3 text-zinc-300"
                     />
                     {ROLE_LABELS[topKing.member.role_main] ||
                       topKing.member.role_main}
@@ -271,7 +271,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 </div>
 
                 <ChevronRight
-                  className="w-4 h-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition-all duration-150 ease-out"
+                  className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all duration-150 ease-out"
                   strokeWidth={1.5}
                 />
               </div>
@@ -283,14 +283,14 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                     candidates={getMemberAvatarCandidates(topKing.member, [
                       topKing.account,
                     ])}
-                    className={`w-11 h-11 rounded-xl border ${kingStyle.ring} bg-zinc-900 object-cover object-top shrink-0`}
+                    className={`w-12 h-12 rounded-xl border-2 ${kingStyle.ring} ring-2 ring-black/40 bg-zinc-900 object-cover object-top shrink-0`}
                     loading="eager"
                   />
                   <div className="min-w-0">
-                    <div className="text-base font-semibold text-zinc-100 truncate">
+                    <div className="text-base font-semibold text-white truncate">
                       {topKing.member.nickname}
                     </div>
-                    <div className="text-xs text-zinc-500 font-mono-code truncate">
+                    <div className="text-xs text-zinc-300/80 font-mono-code truncate">
                       {topKing.account.game_name}#{topKing.account.tag_line}
                     </div>
                   </div>
@@ -304,7 +304,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         topKing.account.solo_division
                       )}
                     </div>
-                    <div className="text-xs font-num font-semibold text-zinc-200">
+                    <div className="text-xs font-num font-semibold text-white">
                       {topKing.account.solo_lp} LP
                     </div>
                   </div>
@@ -312,17 +312,17 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 </div>
               </div>
 
-              {/* Wiersz 3: Statystyki oddzielone hairline separatorem + portrety championów */}
-              <div className="relative pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+              {/* Wiersz 3: Statystyki + portrety championów */}
+              <div className="relative pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-3 font-num">
                   <span>
-                    <span className="text-zinc-500 mr-1 font-sans">WR</span>
-                    <strong className="text-zinc-200 font-semibold">
+                    <span className="text-zinc-400 mr-1 font-sans">WR</span>
+                    <strong className="text-white font-semibold">
                       {kingWr !== null ? `${kingWr}%` : "—"}
                     </strong>
                   </span>
                   <span>
-                    <span className="text-zinc-500 mr-1 font-sans">Dziś</span>
+                    <span className="text-zinc-400 mr-1 font-sans">Dziś</span>
                     <strong
                       className={`font-semibold ${
                         topKing.stats.dailyDeltaLp > 0
@@ -343,7 +343,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                       <SmartImg
                         key={ch.championId}
                         candidates={getChampionIconCandidates(ch.championId)}
-                        className="w-6 h-6 rounded-full ring-2 ring-[#111114] object-cover"
+                        className="w-6 h-6 rounded-full ring-2 ring-[#111116] object-cover"
                         title={`${getChampionName(ch.championId)} · ${ch.kda} KDA`}
                       />
                     ))}
@@ -353,36 +353,46 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             </div>
           )}
 
-          {/* 3 kompaktowe karty KPI z minimalistycznymi ikonami */}
+          {/* 3 kompaktowe karty KPI z subtelnym glow w rogu */}
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="surface-card p-3">
-              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+            <div
+              style={{
+                backgroundImage:
+                  "radial-gradient(120% 100% at 100% 0%, rgba(129,140,248,0.12) 0%, rgba(17,17,22,0) 70%)",
+              }}
+              className="surface-card p-3"
+            >
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
                 <span>Średnia</span>
-                <Layers className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.5} />
+                <Layers className="w-3.5 h-3.5 text-indigo-300/80" strokeWidth={1.5} />
               </div>
-              <div className="text-xs font-semibold text-zinc-100 mt-1.5 font-num leading-snug">
+              <div className="text-xs font-semibold text-white mt-1.5 font-num leading-snug">
                 {formatLpTotal(squadAvgLpTotal)}
               </div>
             </div>
 
             <div
               onClick={() => bestToday && onSelectMember(bestToday.member.id)}
+              style={{
+                backgroundImage:
+                  "radial-gradient(120% 100% at 100% 0%, rgba(52,211,153,0.12) 0%, rgba(17,17,22,0) 70%)",
+              }}
               className={`p-3 ${
                 bestToday
                   ? "surface-card-interactive cursor-pointer"
                   : "surface-card"
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
                 <span>Plus dnia</span>
                 <TrendingUp
-                  className="w-3.5 h-3.5 text-emerald-400/80"
+                  className="w-3.5 h-3.5 text-emerald-400"
                   strokeWidth={1.5}
                 />
               </div>
               {bestToday ? (
                 <div className="mt-1.5">
-                  <div className="text-xs font-medium text-zinc-100 truncate">
+                  <div className="text-xs font-medium text-white truncate">
                     {bestToday.member.nickname}
                   </div>
                   <div className="text-[11px] font-num font-semibold text-emerald-400">
@@ -396,22 +406,26 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
             <div
               onClick={() => worstToday && onSelectMember(worstToday.member.id)}
+              style={{
+                backgroundImage:
+                  "radial-gradient(120% 100% at 100% 0%, rgba(251,113,133,0.12) 0%, rgba(17,17,22,0) 70%)",
+              }}
               className={`p-3 ${
                 worstToday
                   ? "surface-card-interactive cursor-pointer"
                   : "surface-card"
               }`}
             >
-              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
                 <span>Spadek</span>
                 <TrendingDown
-                  className="w-3.5 h-3.5 text-rose-400/80"
+                  className="w-3.5 h-3.5 text-rose-400"
                   strokeWidth={1.5}
                 />
               </div>
               {worstToday ? (
                 <div className="mt-1.5">
-                  <div className="text-xs font-medium text-zinc-100 truncate">
+                  <div className="text-xs font-medium text-white truncate">
                     {worstToday.member.nickname}
                   </div>
                   <div className="text-[11px] font-num font-semibold text-rose-400">
@@ -515,28 +529,45 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         key={account.id}
                         onClick={() => onSelectMember(member.id)}
                         style={{
-                          backgroundImage: `linear-gradient(90deg, rgba(17,17,20,0.98) 46%, rgba(17,17,20,0.72) 100%), url("${bannerUrl}")`,
+                          backgroundImage: `linear-gradient(90deg, rgba(15,15,21,0.96) 44%, rgba(15,15,21,0.68) 100%), url("${bannerUrl}")`,
                           backgroundSize: "cover",
                           backgroundPosition: "center 22%",
                         }}
                         className="group hover:brightness-110 cursor-pointer transition-all duration-150 ease-out"
                       >
-                        <td className="py-3 pl-4 pr-2 font-num text-[11px] text-zinc-500">
-                          {String(index + 1).padStart(2, "0")}
+                        <td className="py-3 pl-4 pr-2 font-num text-[11px]">
+                          {index === 0 ? (
+                            <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-amber-400/18 border border-amber-300/40 text-amber-200 font-semibold shadow-[0_0_10px_rgba(251,191,36,0.25)]">
+                              1
+                            </span>
+                          ) : index === 1 ? (
+                            <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-slate-300/15 border border-slate-300/35 text-slate-200 font-semibold">
+                              2
+                            </span>
+                          ) : index === 2 ? (
+                            <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-amber-600/18 border border-amber-500/35 text-amber-300 font-semibold">
+                              3
+                            </span>
+                          ) : (
+                            <span className="text-zinc-500 pl-1.5">
+                              {String(index + 1).padStart(2, "0")}
+                            </span>
+                          )}
                         </td>
 
                         {/* Gracz + ikona roli */}
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-2.5">
                             <div className="relative shrink-0">
-                              <img
-                                src={profileIconUrl(account.profile_icon_id)}
-                                alt=""
-                                className="w-8 h-8 rounded-lg ring-1 ring-white/10 bg-zinc-900 object-cover"
+                              <SmartImg
+                                candidates={getProfileIconCandidates(account.profile_icon_id)}
+                                className={`w-8 h-8 rounded-lg ring-1 ${
+                                  index === 0 ? "ring-amber-300/45" : "ring-white/15"
+                                } bg-zinc-900 object-cover`}
                               />
                               {isLive && (
                                 <span
-                                  className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#111114] absolute -bottom-0.5 -right-0.5"
+                                  className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#111114] shadow-[0_0_8px_rgba(52,211,153,0.9)] absolute -bottom-0.5 -right-0.5"
                                   title="Aktualnie w grze"
                                 />
                               )}
@@ -749,8 +780,17 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   <div
                     key={ev.id}
                     onClick={() => onSelectMember(ev.memberId)}
-                    className="px-4 py-2.5 hover:bg-[#18181C] flex items-center justify-between gap-2.5 cursor-pointer transition-colors duration-150 ease-out text-xs"
+                    className={`relative px-4 py-2.5 hover:bg-white/[0.04] flex items-center justify-between gap-2.5 cursor-pointer transition-colors duration-150 ease-out text-xs ${
+                      ev.win
+                        ? "bg-gradient-to-r from-emerald-500/[0.04] via-transparent to-transparent"
+                        : "bg-gradient-to-r from-rose-500/[0.04] via-transparent to-transparent"
+                    }`}
                   >
+                    <span
+                      className={`absolute left-0 top-2 bottom-2 w-[2px] rounded-r ${
+                        ev.win ? "bg-emerald-400" : "bg-rose-400"
+                      }`}
+                    />
                     <div className="flex items-center gap-2.5 min-w-0">
                       <SmartImg
                         candidates={getChampionIconCandidates(ev.champId)}
@@ -781,8 +821,9 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 ) : (
                   <div
                     key={ev.id}
-                    className="px-4 py-2.5 hover:bg-[#18181C] transition-colors duration-150 ease-out space-y-1 text-xs"
+                    className="relative px-4 py-2.5 hover:bg-white/[0.04] bg-gradient-to-r from-rose-500/[0.04] via-transparent to-transparent transition-colors duration-150 ease-out space-y-1 text-xs"
                   >
+                    <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r bg-amber-400/80" />
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-zinc-300 truncate">
                         <strong className="text-zinc-100 font-medium">

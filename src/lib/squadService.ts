@@ -839,7 +839,19 @@ export async function syncSingleAccountViaLcu(
         };
       }
 
-      if (r.soloLpTotal >= 0 && r.soloLpTotal !== account.solo_lp_total) {
+      let shouldInsertSnap =
+        r.soloLpTotal >= 0 && r.soloLpTotal !== account.solo_lp_total;
+      if (!shouldInsertSnap && r.soloLpTotal >= 0) {
+        const { count: snapCount } = await client
+          .from("lp_snapshots")
+          .select("id", { count: "exact", head: true })
+          .eq("account_id", account.id);
+        if ((snapCount ?? 0) === 0) {
+          shouldInsertSnap = true;
+        }
+      }
+
+      if (shouldInsertSnap) {
         const lpDelta =
           account.solo_lp_total >= 0 ? r.soloLpTotal - account.solo_lp_total : 0;
         const gamesDelta = Math.max(
@@ -871,6 +883,7 @@ export async function syncSingleAccountViaLcu(
       rankLabel,
       detail: `Zsynchronizowano (${rankLabel}).`,
     };
+    notifyTeamBroadcast();
 
     // Sprawdź czy wpadł awans rangi -> wyślij fanfary na Discorda!
     if (syncRes && settings.discordWebhookUrl.trim()) {
@@ -944,6 +957,7 @@ export async function syncSingleAccountViaLcu(
       await client
         .from("match_entries")
         .upsert(entries, { onConflict: "game_id,puuid" });
+      notifyTeamBroadcast();
     }
   }
 
@@ -958,7 +972,16 @@ export async function syncLiveStateForCurrentSummoner(
   const client = getSupabaseClient(settings);
   if (!client || !lcu.connected || !lcu.currentPuuid) return;
 
-  const myAccount = squad.accounts.find((a) => a.puuid === lcu.currentPuuid);
+  const summonerLower = lcu.currentSummoner?.trim().toLowerCase() ?? "";
+  const myAccount =
+    squad.accounts.find((a) => a.puuid === lcu.currentPuuid) ??
+    (summonerLower
+      ? squad.accounts.find(
+          (a) =>
+            !a.puuid &&
+            `${a.game_name}#${a.tag_line}`.toLowerCase() === summonerLower
+        )
+      : undefined);
   if (!myAccount) return;
 
   let nextStatus: LiveStatus = "ONLINE";
@@ -993,6 +1016,7 @@ export async function syncLiveStateForCurrentSummoner(
   await client
     .from("riot_accounts")
     .update({
+      ...(!myAccount.puuid ? { puuid: lcu.currentPuuid } : {}),
       live_status: nextStatus,
       live_match: liveMatch,
       live_updated_at: new Date().toISOString(),

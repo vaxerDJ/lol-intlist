@@ -427,6 +427,26 @@ export function subscribeRealtimeChanges(
       { event: "*", schema: "public", table: "player_notes" },
       () => onChanged()
     )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "squad_members" },
+      () => onChanged()
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "riot_accounts" },
+      () => onChanged()
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "lp_snapshots" },
+      () => onChanged()
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "match_entries" },
+      () => onChanged()
+    )
     .subscribe();
 
   activeChannel = channel;

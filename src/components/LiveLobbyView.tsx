@@ -129,9 +129,9 @@ export const LiveLobbyView: React.FC<LiveLobbyViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Czysty, wyraźny alert bez card-in-card */}
+      {/* Alert Int listy */}
       {flaggedInLobby.length > 0 && (
-        <div className="rounded-xl p-4 bg-[#111114] border border-rose-500/35 border-l-2 border-l-rose-500 space-y-2">
+        <div className="rounded-xl p-4 bg-[#120F14]/95 border border-rose-500/40 border-l-2 border-l-rose-500 shadow-[0_0_28px_-8px_rgba(244,63,94,0.4)] space-y-2">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" strokeWidth={1.5} />
             <span className="text-xs font-semibold text-rose-300 tracking-wide">

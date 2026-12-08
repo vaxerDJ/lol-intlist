@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Copy, Volume2 } from "lucide-react";
 import { AppSettings } from "../types";
 import { decodeTeamInviteCode, encodeTeamInviteCode } from "../lib/teamCode";
@@ -23,6 +23,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
+
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
 
   const handleApplyInviteCode = async () => {
     const parsed = decodeTeamInviteCode(inviteInput);

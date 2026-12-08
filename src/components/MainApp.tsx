@@ -62,7 +62,11 @@ import {
   getMemberAvatarCandidates,
   getMemberBannerCandidates,
 } from "../lib/champions";
-import { queueLabel } from "../lib/ranks";
+import {
+  formatRankShort,
+  queueLabel,
+  tierStyle,
+} from "../lib/ranks";
 import { playAlertTone, playSnipeTone } from "../lib/sound";
 import { TitleBar } from "./TitleBar";
 import { SmartImg } from "./SmartImg";
@@ -136,6 +140,8 @@ export const MainApp: React.FC = () => {
   const lastLivePhaseSigRef = useRef<string>("");
   const prevLocalPhaseRef = useRef<string>("");
   const autoSyncedOnConnectRef = useRef<boolean>(false);
+  const retriedInitialSyncRef = useRef<boolean>(false);
+  const retrySyncTimerRef = useRef<number | null>(null);
 
   const snipeConfigRef = useRef<QueueSnipeConfig | null>(null);
   const squadRef = useRef<SquadData>(EMPTY_SQUAD);
@@ -193,7 +199,13 @@ export const MainApp: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    return () => clearPendingSnipeTimer();
+    return () => {
+      clearPendingSnipeTimer();
+      if (retrySyncTimerRef.current !== null) {
+        window.clearTimeout(retrySyncTimerRef.current);
+        retrySyncTimerRef.current = null;
+      }
+    };
   }, [clearPendingSnipeTimer]);
 
   const executeSnipeMatchmaking = useCallback(
@@ -288,7 +300,7 @@ export const MainApp: React.FC = () => {
         void refreshAllData(settingsRef.current);
       }
       const cfg = snipeConfigRef.current;
-      if (!cfg || signal.status !== "IN_QUEUE") return;
+      if (!cfg) return;
 
       const matchesMember = signal.memberId === cfg.targetMemberId;
       const matchesPuuid =
@@ -298,6 +310,13 @@ export const MainApp: React.FC = () => {
         );
 
       if (!matchesMember && !matchesPuuid) return;
+
+      if (signal.status === "CANCELLED") {
+        lastFiredAtRef.current = { memberId: "", ts: 0 };
+        prevTargetInQueueRef.current = false;
+        return;
+      }
+      if (signal.status !== "IN_QUEUE") return;
 
       triggerSnipeLaunch(
         signal.riotId || signal.memberNickname || cfg.targetNickname,
@@ -365,6 +384,18 @@ export const MainApp: React.FC = () => {
               firstErr ? ` ${firstErr.riotId}: ${firstErr.detail}` : ""
             }`,
           });
+          if (!retriedInitialSyncRef.current && results.some((r) => r.status === "NO_RANKED_DATA" || r.status === "NO_PUUID")) {
+            retriedInitialSyncRef.current = true;
+            if (retrySyncTimerRef.current !== null) {
+              window.clearTimeout(retrySyncTimerRef.current);
+            }
+            retrySyncTimerRef.current = window.setTimeout(() => {
+              retrySyncTimerRef.current = null;
+              if (lcuRef.current.connected) {
+                void handleSyncAllAccounts();
+              }
+            }, 12000);
+          }
         }
       }
     } finally {
@@ -383,6 +414,11 @@ export const MainApp: React.FC = () => {
   useEffect(() => {
     if (!lcu.connected) {
       autoSyncedOnConnectRef.current = false;
+      retriedInitialSyncRef.current = false;
+      if (retrySyncTimerRef.current !== null) {
+        window.clearTimeout(retrySyncTimerRef.current);
+        retrySyncTimerRef.current = null;
+      }
       return;
     }
     if (!autoSyncedOnConnectRef.current && squad.accounts.length > 0) {
@@ -790,6 +826,41 @@ export const MainApp: React.FC = () => {
     ? squad.members.find((m) => m.id === viewingMemberId) ?? null
     : null;
 
+  const LIVE_STATUS_PRIORITY: Record<string, number> = {
+    IN_QUEUE: 5,
+    CHAMP_SELECT: 4,
+    IN_GAME: 3,
+    LOBBY: 2,
+    ONLINE: 1,
+    OFFLINE: 0,
+  };
+
+  const sidebarSquadMembers = squad.members
+    .map((m) => {
+      const accs = squad.accounts
+        .filter((a) => a.member_id === m.id)
+        .sort((a, b) => b.solo_lp_total - a.solo_lp_total);
+      const bestAcc = accs[0] ?? null;
+      const liveAcc =
+        [...accs].sort(
+          (a, b) =>
+            (LIVE_STATUS_PRIORITY[b.live_status] ?? 0) -
+            (LIVE_STATUS_PRIORITY[a.live_status] ?? 0)
+        )[0] ?? null;
+      const fresh =
+        liveAcc &&
+        Date.now() - new Date(liveAcc.live_updated_at).getTime() <= 45 * 60 * 1000;
+      const liveStatus = fresh && liveAcc ? liveAcc.live_status : "OFFLINE";
+      return { member: m, accounts: accs, bestAcc, liveStatus };
+    })
+    .sort(
+      (a, b) =>
+        (LIVE_STATUS_PRIORITY[b.liveStatus] ?? 0) -
+          (LIVE_STATUS_PRIORITY[a.liveStatus] ?? 0) ||
+        (b.bestAcc?.solo_lp_total ?? -1) - (a.bestAcc?.solo_lp_total ?? -1)
+    )
+    .slice(0, 5);
+
   const navItems: Array<{
     id: ActiveTab;
     label: string;
@@ -834,7 +905,7 @@ export const MainApp: React.FC = () => {
   ];
 
   return (
-    <div className="h-screen w-screen bg-[#09090B] text-zinc-100 flex flex-col overflow-hidden">
+    <div className="h-screen w-screen app-shell-bg text-zinc-100 flex flex-col overflow-hidden">
       <TitleBar
         lcu={lcu}
         settings={settings}
@@ -844,42 +915,105 @@ export const MainApp: React.FC = () => {
       />
 
       <div className="flex-1 flex min-h-0">
-        {/* Sidebar w stylu Linear / Raycast: subtelne tło + 2px pasek akcentu po lewej */}
-        <aside className="w-52 bg-[#09090B] border-r border-white/[0.07] px-2.5 py-3 flex flex-col justify-between shrink-0">
-          <nav className="space-y-0.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active =
-                !viewedMember &&
-                (activeTab === item.id ||
-                  (item.id === "intlist" && activeTab === "import"));
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => switchMainTab(item.id)}
-                  className={`relative w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center justify-between transition-all duration-150 ease-out ${
-                    active
-                      ? "bg-white/[0.06] text-zinc-100"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-[#18181C]/60"
-                  }`}
-                >
-                  {active && (
-                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-4 rounded-r bg-indigo-400" />
-                  )}
-                  <span className="flex items-center gap-2.5">
-                    <Icon
-                      className={`w-4 h-4 ${
-                        active ? "text-indigo-300" : "text-zinc-500"
-                      }`}
-                      strokeWidth={1.5}
-                    />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge}
-                </button>
-              );
-            })}
-          </nav>
+        {/* Sidebar Obsidian Glass + Live Ekipa */}
+        <aside className="w-56 bg-[#08080C]/85 backdrop-blur-xl border-r border-white/[0.08] px-3 py-3.5 flex flex-col justify-between shrink-0">
+          <div className="space-y-5 min-h-0 overflow-y-auto pr-0.5">
+            <nav className="space-y-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active =
+                  !viewedMember &&
+                  (activeTab === item.id ||
+                    (item.id === "intlist" && activeTab === "import"));
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => switchMainTab(item.id)}
+                    className={`relative w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center justify-between transition-all duration-150 ease-out ${
+                      active
+                        ? "bg-gradient-to-r from-indigo-500/18 via-indigo-500/[0.06] to-transparent border border-indigo-400/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                        : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent"
+                    }`}
+                  >
+                    {active && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r bg-indigo-400 shadow-[0_0_12px_rgba(129,140,248,0.85)]" />
+                    )}
+                    <span className="flex items-center gap-2.5">
+                      <Icon
+                        className={`w-4 h-4 ${
+                          active ? "text-indigo-300" : "text-zinc-500"
+                        }`}
+                        strokeWidth={1.6}
+                      />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {sidebarSquadMembers.length > 0 && (
+              <div className="pt-3 border-t border-white/[0.06] space-y-1.5">
+                <div className="px-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  <span>Ekipa</span>
+                  <span className="font-num text-zinc-600">{squad.members.length}</span>
+                </div>
+                <div className="space-y-0.5">
+                  {sidebarSquadMembers.map(({ member, accounts, bestAcc, liveStatus }) => {
+                    const dotColor =
+                      liveStatus === "IN_QUEUE"
+                        ? "bg-amber-400 animate-pulse shadow-[0_0_6px_rgba(251,191,36,0.9)]"
+                        : liveStatus === "CHAMP_SELECT"
+                        ? "bg-indigo-400 animate-pulse shadow-[0_0_6px_rgba(129,140,248,0.9)]"
+                        : liveStatus === "IN_GAME"
+                        ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]"
+                        : liveStatus === "LOBBY"
+                        ? "bg-sky-400"
+                        : liveStatus === "ONLINE"
+                        ? "bg-emerald-400/75"
+                        : "bg-zinc-600";
+                    const isViewing = viewedMember?.id === member.id;
+                    const rankTextCls = bestAcc
+                      ? tierStyle(bestAcc.solo_tier).text
+                      : "text-zinc-500";
+
+                    return (
+                      <button
+                        key={member.id}
+                        onClick={() => openMemberProfile(member.id)}
+                        className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between gap-2 text-left transition-all duration-150 ${
+                          isViewing
+                            ? "bg-white/[0.08] border border-white/[0.12] text-white"
+                            : "hover:bg-white/[0.04] border border-transparent text-zinc-300"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="relative shrink-0">
+                            <SmartImg
+                              candidates={getMemberAvatarCandidates(member, accounts)}
+                              className="w-6 h-6 rounded-full ring-1 ring-white/15 object-cover object-top bg-zinc-900"
+                            />
+                            <span
+                              className={`w-2 h-2 rounded-full ring-2 ring-[#08080C] absolute -bottom-0.5 -right-0.5 ${dotColor}`}
+                            />
+                          </div>
+                          <span className="text-xs font-medium truncate">
+                            {member.nickname}
+                          </span>
+                        </div>
+                        {bestAcc && (
+                          <span className={`text-[10px] font-num font-medium shrink-0 ${rankTextCls}`}>
+                            {formatRankShort(bestAcc.solo_tier, bestAcc.solo_division)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Dolna sekcja sidebara */}
           <div className="space-y-2.5 pt-3 border-t border-white/[0.07]">
@@ -891,30 +1025,30 @@ export const MainApp: React.FC = () => {
               <span>Dodaj notatkę</span>
             </button>
 
-            <div className="flex items-center justify-between gap-1 pt-0.5">
+            <div className="flex items-center justify-between gap-1.5 pt-0.5">
               <button
                 onClick={() =>
                   activeMember
                     ? openMemberProfile(activeMember.id)
                     : switchMainTab("profiles")
                 }
-                className="relative overflow-hidden flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#18181C] text-left min-w-0 flex-1 transition-colors duration-150 ease-out"
+                className="relative overflow-hidden flex items-center gap-2 px-2.5 py-2 rounded-xl border border-white/[0.08] hover:border-indigo-400/35 bg-[#101016] text-left min-w-0 flex-1 transition-all duration-150 ease-out"
                 title={activeMember ? "Otwórz mój profil" : "Wybierz profil"}
               >
                 {activeMember && (
                   <>
                     <SmartImg
                       candidates={getMemberBannerCandidates(activeMember)}
-                      className="absolute inset-0 w-full h-full object-cover object-[center_22%] opacity-30 pointer-events-none"
+                      className="absolute inset-0 w-full h-full object-cover object-[center_22%] opacity-35 pointer-events-none"
                       hideOnFail
                     />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#09090B]/90 via-[#09090B]/70 to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#09090D]/90 via-[#09090D]/65 to-transparent pointer-events-none" />
                   </>
                 )}
                 {activeMember ? (
                   <SmartImg
                     candidates={getMemberAvatarCandidates(activeMember)}
-                    className="relative w-6 h-6 rounded-full ring-1 ring-white/20 object-cover object-top shrink-0"
+                    className="relative w-6 h-6 rounded-full ring-1 ring-white/25 object-cover object-top shrink-0"
                     loading="eager"
                   />
                 ) : (
@@ -922,7 +1056,7 @@ export const MainApp: React.FC = () => {
                     {(settings.authorName || "?").slice(0, 1).toUpperCase()}
                   </div>
                 )}
-                <span className="relative text-xs font-medium text-zinc-200 truncate">
+                <span className="relative text-xs font-medium text-zinc-100 truncate">
                   {activeMember?.nickname ||
                     settings.authorName ||
                     "Wybierz profil"}
@@ -931,10 +1065,10 @@ export const MainApp: React.FC = () => {
 
               <button
                 onClick={() => switchMainTab("settings")}
-                className={`p-2 rounded-lg transition-colors duration-150 ease-out ${
+                className={`p-2 rounded-xl border transition-all duration-150 ease-out ${
                   !viewedMember && activeTab === "settings"
-                    ? "bg-white/[0.06] text-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-200 hover:bg-[#18181C]"
+                    ? "bg-white/[0.08] border-white/[0.15] text-white"
+                    : "border-white/[0.06] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]"
                 }`}
                 title="Ustawienia"
               >
@@ -944,9 +1078,9 @@ export const MainApp: React.FC = () => {
           </div>
         </aside>
 
-        {/* Główny obszar — czyste tło OLED #09090B */}
-        <main className="flex-1 overflow-y-auto px-7 py-6 bg-[#09090B]">
-          <div className="max-w-5xl mx-auto">
+        {/* Główny obszar — Obsidian Aurora */}
+        <main className="flex-1 overflow-y-auto px-7 py-6">
+          <div key={viewedMember?.id ?? activeTab} className="max-w-5xl mx-auto animate-view-in">
             {(snipeConfig !== null ||
               snipeStatus.state === "TRIGGERED" ||
               snipeStatus.state === "ERROR") && (

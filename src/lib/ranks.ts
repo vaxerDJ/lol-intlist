@@ -103,7 +103,7 @@ export const TIER_STYLE: Record<
     bar: "bg-zinc-600",
     badge: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
     ambientHex: "rgba(113, 113, 122, 0.10)",
-    glow: "",
+    glow: "drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]",
   },
   IRON: {
     gradient: "from-zinc-400 to-zinc-500",
@@ -112,7 +112,7 @@ export const TIER_STYLE: Record<
     bar: "bg-zinc-500",
     badge: "bg-zinc-500/10 text-zinc-300 border-zinc-500/25",
     ambientHex: "rgba(113, 113, 122, 0.12)",
-    glow: "",
+    glow: "drop-shadow-[0_0_8px_rgba(161,161,170,0.22)]",
   },
   BRONZE: {
     gradient: "from-amber-600 to-amber-700",
@@ -121,7 +121,7 @@ export const TIER_STYLE: Record<
     bar: "bg-amber-600",
     badge: "bg-amber-600/12 text-amber-400 border-amber-500/25",
     ambientHex: "rgba(217, 119, 6, 0.13)",
-    glow: "",
+    glow: "drop-shadow-[0_0_10px_rgba(217,119,6,0.28)]",
   },
   SILVER: {
     gradient: "from-slate-200 to-slate-400",
@@ -130,7 +130,7 @@ export const TIER_STYLE: Record<
     bar: "bg-slate-300",
     badge: "bg-slate-400/12 text-slate-200 border-slate-300/25",
     ambientHex: "rgba(148, 163, 184, 0.13)",
-    glow: "",
+    glow: "drop-shadow-[0_0_10px_rgba(203,213,225,0.28)]",
   },
   GOLD: {
     gradient: "from-amber-300 to-yellow-500",
@@ -139,7 +139,7 @@ export const TIER_STYLE: Record<
     bar: "bg-amber-400",
     badge: "bg-amber-400/12 text-amber-200 border-amber-400/25",
     ambientHex: "rgba(250, 204, 21, 0.13)",
-    glow: "",
+    glow: "drop-shadow-[0_0_12px_rgba(250,204,21,0.34)]",
   },
   PLATINUM: {
     gradient: "from-teal-300 to-cyan-400",
@@ -148,7 +148,7 @@ export const TIER_STYLE: Record<
     bar: "bg-teal-400",
     badge: "bg-teal-400/12 text-teal-200 border-teal-400/25",
     ambientHex: "rgba(45, 212, 191, 0.14)",
-    glow: "",
+    glow: "drop-shadow-[0_0_12px_rgba(45,212,191,0.34)]",
   },
   EMERALD: {
     gradient: "from-emerald-300 to-emerald-500",
@@ -157,7 +157,7 @@ export const TIER_STYLE: Record<
     bar: "bg-emerald-400",
     badge: "bg-emerald-500/12 text-emerald-300 border-emerald-400/25",
     ambientHex: "rgba(52, 211, 153, 0.15)",
-    glow: "",
+    glow: "drop-shadow-[0_0_13px_rgba(52,211,153,0.38)]",
   },
   DIAMOND: {
     gradient: "from-sky-300 to-blue-400",
@@ -166,7 +166,7 @@ export const TIER_STYLE: Record<
     bar: "bg-sky-400",
     badge: "bg-sky-500/12 text-sky-300 border-sky-400/25",
     ambientHex: "rgba(56, 189, 248, 0.16)",
-    glow: "",
+    glow: "drop-shadow-[0_0_14px_rgba(56,189,248,0.42)]",
   },
   MASTER: {
     gradient: "from-purple-300 to-fuchsia-400",
@@ -175,7 +175,7 @@ export const TIER_STYLE: Record<
     bar: "bg-purple-400",
     badge: "bg-purple-500/14 text-purple-200 border-purple-400/30",
     ambientHex: "rgba(192, 132, 252, 0.18)",
-    glow: "",
+    glow: "drop-shadow-[0_0_15px_rgba(192,132,252,0.48)]",
   },
   GRANDMASTER: {
     gradient: "from-rose-300 to-red-400",
@@ -184,7 +184,7 @@ export const TIER_STYLE: Record<
     bar: "bg-rose-400",
     badge: "bg-rose-500/14 text-rose-200 border-rose-400/30",
     ambientHex: "rgba(251, 113, 133, 0.18)",
-    glow: "",
+    glow: "drop-shadow-[0_0_15px_rgba(251,113,133,0.48)]",
   },
   CHALLENGER: {
     gradient: "from-amber-200 to-sky-300",
@@ -193,7 +193,7 @@ export const TIER_STYLE: Record<
     bar: "bg-gradient-to-r from-amber-300 to-sky-400",
     badge: "bg-amber-400/14 text-amber-100 border-amber-300/35",
     ambientHex: "rgba(253, 224, 71, 0.18)",
-    glow: "",
+    glow: "drop-shadow-[0_0_16px_rgba(253,224,71,0.5)]",
   },
 };
 

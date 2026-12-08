@@ -24,6 +24,7 @@ import {
   getChampionName,
   getMemberAvatarCandidates,
   getMemberBannerCandidates,
+  getProfileIconCandidates,
   ROLE_LABELS,
   TAG_META,
 } from "../lib/champions";
@@ -33,7 +34,6 @@ import {
   formatRankShort,
   formatSignedLp,
   isApex,
-  profileIconUrl,
   queueLabel,
   tierStyle,
   timeAgo,
@@ -455,22 +455,22 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
         </div>
       )}
 
-      {/* HERO BANNER — spójny widok profilu w stylu klienta LoL / Deeplol */}
+      {/* HERO BANNER — kinowy widok profilu LoL */}
       <div
         style={{
-          backgroundImage: `radial-gradient(100% 120% at 95% 0%, ${bestStyle.ambientHex} 0%, rgba(17,17,20,0) 65%)`,
+          backgroundImage: `radial-gradient(100% 120% at 95% 0%, ${bestStyle.ambientHex} 0%, rgba(16,16,22,0) 65%)`,
         }}
-        className="surface-card relative overflow-hidden"
+        className="hero-aura-card relative overflow-hidden"
       >
-        <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#09090B]">
+        <div className="group relative h-56 sm:h-64 w-full overflow-hidden bg-[#08080C]">
           <SmartImg
             candidates={getMemberBannerCandidates(member)}
-            className="w-full h-full object-cover object-[center_22%]"
+            className="w-full h-full object-cover object-[center_22%] group-hover:scale-[1.02] transition-transform duration-700"
             loading="eager"
             hideOnFail
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#111114] via-[#111114]/50 to-black/20 pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#111114]/75 via-transparent to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#101016] via-[#101016]/45 to-black/25 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#101016]/80 via-transparent to-transparent pointer-events-none" />
 
           {/* Lewy górny róg banera: status na żywo + oznaczenie "Twój profil" */}
           <div className="absolute top-3 left-4 flex items-center gap-2 flex-wrap">
@@ -506,7 +506,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
           </button>
         </div>
 
-        <div className="relative px-6 pb-5 -mt-12 space-y-4">
+        <div className="relative px-6 pb-5 -mt-14 space-y-4">
           <div className="flex items-end justify-between gap-4 flex-wrap">
             <div className="flex items-end gap-4">
               <button
@@ -517,11 +517,11 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               >
                 <SmartImg
                   candidates={getMemberAvatarCandidates(member, memberAccounts)}
-                  className={`w-20 h-20 rounded-2xl border-2 ${bestStyle.ring} ring-2 ring-[#111114] object-cover object-top bg-zinc-900 group-hover:ring-indigo-400/70 transition`}
+                  className={`w-24 h-24 rounded-2xl border-2 ${bestStyle.ring} ring-4 ring-[#101016] object-cover object-top bg-zinc-900 group-hover:ring-indigo-400/70 transition shadow-2xl shadow-black/70`}
                   loading="eager"
                 />
                 {maxLevel > 0 && (
-                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-md bg-[#09090B] border border-white/15 font-num text-[10px] font-semibold text-zinc-200 whitespace-nowrap">
+                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#09090E] border border-white/15 font-num text-[10px] font-semibold text-zinc-100 whitespace-nowrap shadow-md">
                     Lvl {maxLevel}
                   </span>
                 )}
@@ -558,7 +558,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
             </div>
 
             {bestAccount && (
-              <div className="flex items-center gap-3.5 pb-0.5">
+              <div className="flex items-center gap-3.5 px-4 py-2.5 rounded-xl bg-black/45 backdrop-blur-md border border-white/[0.10] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                 <div className="text-right space-y-1">
                   <div className="text-[11px] text-zinc-400">Najwyższa ranga</div>
                   <div className={`text-base font-semibold font-num leading-none ${bestStyle.text}`}>
@@ -568,14 +568,14 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                       bestAccount.account.solo_lp
                     )}
                   </div>
-                  <div className="flex items-center justify-end gap-2 text-[11px] text-zinc-400 font-num">
+                  <div className="flex items-center justify-end gap-2 text-[11px] text-zinc-300 font-num">
                     <span className="truncate max-w-[140px]">
                       {bestAccount.account.game_name}#{bestAccount.account.tag_line}
                     </span>
                     {bestAccountWr !== null && <span>· {bestAccountWr}% WR</span>}
                   </div>
                   {bestAccount.account.solo_tier !== "UNRANKED" && (
-                    <div className="h-[3px] w-36 ml-auto rounded-full bg-white/[0.08] overflow-hidden">
+                    <div className="h-[3px] w-36 ml-auto rounded-full bg-white/[0.10] overflow-hidden">
                       <div
                         className={`h-full rounded-full ${bestStyle.bar}`}
                         style={{ width: `${bestProgressPct}%` }}
@@ -864,19 +864,21 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               return (
                 <div
                   key={account.id}
+                  style={{
+                    backgroundImage: `radial-gradient(110% 100% at 100% 0%, ${st.ambientHex} 0%, rgba(16,16,22,0) 68%)`,
+                  }}
                   className="surface-card-interactive p-4 flex flex-col justify-between gap-4"
                 >
                   {/* Górny wiersz konta */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="relative shrink-0">
-                        <img
-                          src={profileIconUrl(account.profile_icon_id)}
-                          alt=""
-                          className={`w-10 h-10 rounded-lg border ${st.ring} bg-zinc-900`}
+                        <SmartImg
+                          candidates={getProfileIconCandidates(account.profile_icon_id)}
+                          className={`w-10 h-10 rounded-lg border ${st.ring} bg-zinc-900 object-cover`}
                         />
                         {account.live_status === "IN_GAME" && (
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#111114] absolute -bottom-0.5 -right-0.5" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#111114] shadow-[0_0_8px_rgba(52,211,153,0.9)] absolute -bottom-0.5 -right-0.5" />
                         )}
                       </div>
 
@@ -1060,10 +1062,14 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 return (
                   <div
                     key={`${entry.game_id}-${entry.puuid}`}
-                    className="relative px-4 py-3 hover:bg-[#18181C] flex items-center justify-between gap-3 text-xs transition-colors duration-150 ease-out"
+                    className={`relative px-4 py-3 hover:bg-white/[0.04] flex items-center justify-between gap-3 text-xs transition-colors duration-150 ease-out ${
+                      entry.win
+                        ? "bg-gradient-to-r from-emerald-500/[0.06] via-transparent to-transparent"
+                        : "bg-gradient-to-r from-rose-500/[0.06] via-transparent to-transparent"
+                    }`}
                   >
                     <span
-                      className={`absolute left-0 top-2 bottom-2 w-[2px] rounded-r ${
+                      className={`absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r ${
                         entry.win ? "bg-emerald-400" : "bg-rose-400"
                       }`}
                     />
@@ -1130,19 +1136,31 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 {memberTopChamps.map((ch) => (
                   <div
                     key={ch.championId}
-                    className="px-4 py-2.5 hover:bg-[#18181C] flex items-center justify-between gap-2 text-xs transition-colors duration-150 ease-out"
+                    className="px-4 py-2.5 hover:bg-white/[0.04] flex items-center justify-between gap-2 text-xs transition-colors duration-150 ease-out"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <SmartImg
                         candidates={getChampionIconCandidates(ch.championId)}
                         className="w-7 h-7 rounded-lg ring-1 ring-white/10 object-cover shrink-0"
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-medium text-zinc-100 truncate">
                           {getChampionName(ch.championId)}
                         </div>
                         <div className="text-[11px] text-zinc-500 font-num">
                           {ch.games}g · {ch.avgCs} CS
+                        </div>
+                        <div className="h-[2.5px] w-20 rounded-full bg-white/[0.07] mt-1 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              ch.wr >= 55
+                                ? "bg-emerald-400"
+                                : ch.wr <= 45
+                                ? "bg-rose-400"
+                                : "bg-indigo-400"
+                            }`}
+                            style={{ width: `${ch.wr}%` }}
+                          />
                         </div>
                       </div>
                     </div>

@@ -63,14 +63,17 @@ export const LiveMatchesView: React.FC<LiveMatchesViewProps> = ({ squad }) => {
     players: LivePlayer[],
     label: string,
     avgLp: number,
-    accentClass: string
+    accentClass: string,
+    headerBgClass: string
   ) => (
     <div>
-      <div className="pb-2 mb-2 border-b border-white/[0.06] flex items-center justify-between">
+      <div
+        className={`px-3 py-2 mb-2 rounded-lg border border-white/[0.06] ${headerBgClass} flex items-center justify-between`}
+      >
         <span className={`text-xs font-semibold ${accentClass}`}>{label}</span>
-        <span className="text-xs text-zinc-500 font-num">
+        <span className="text-xs text-zinc-400 font-num">
           Średnia:{" "}
-          <strong className="text-zinc-200 font-medium">
+          <strong className="text-zinc-100 font-medium">
             {formatLpTotal(avgLp)}
           </strong>
         </span>
@@ -165,22 +168,22 @@ export const LiveMatchesView: React.FC<LiveMatchesViewProps> = ({ squad }) => {
               <div key={hostAcc.id} className="surface-card p-5 space-y-4">
                 <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-white/[0.07]">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/12 border border-emerald-400/25 text-emerald-300 text-xs font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/14 border border-emerald-400/30 text-emerald-200 text-xs font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
                       {match.queueLabel}
                     </span>
-                    <span className="text-sm font-semibold text-zinc-100">
+                    <span className="text-sm font-semibold text-white">
                       {owner?.nickname ?? hostAcc.game_name}
                     </span>
-                    <span className="text-xs text-zinc-500 font-num inline-flex items-center gap-1">
+                    <span className="text-xs text-zinc-400 font-num inline-flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
                       {formatElapsed(match.startedAt)}
                     </span>
                   </div>
 
-                  <div className="text-xs text-zinc-400 font-num">
+                  <div className="px-3 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-zinc-400 font-num">
                     Średnia lobby:{" "}
-                    <strong className="text-zinc-100 font-semibold">
+                    <strong className="text-white font-semibold">
                       {formatLpTotal(lobbyAvg)}
                     </strong>
                   </div>
@@ -191,13 +194,15 @@ export const LiveMatchesView: React.FC<LiveMatchesViewProps> = ({ squad }) => {
                     allies,
                     "Drużyna sojuszników",
                     match.allyAvg,
-                    "text-sky-300"
+                    "text-sky-300",
+                    "bg-gradient-to-r from-sky-500/[0.10] via-sky-500/[0.03] to-transparent"
                   )}
                   {renderTeamColumn(
                     enemies,
                     "Drużyna przeciwna",
                     match.enemyAvg,
-                    "text-rose-300"
+                    "text-rose-300",
+                    "bg-gradient-to-r from-rose-500/[0.10] via-rose-500/[0.03] to-transparent"
                   )}
                 </div>
               </div>

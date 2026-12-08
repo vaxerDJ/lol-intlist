@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import {
   AccountKind,
@@ -88,6 +88,17 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const selectedMember =
     squad.members.find((m) => m.id === selectedId) ?? squad.members[0] ?? null;
 
+  useEffect(() => {
+    if (squad.members.length === 0) return;
+    if (!selectedId || !squad.members.some((m) => m.id === selectedId)) {
+      const fallback =
+        (activeMemberId && squad.members.some((m) => m.id === activeMemberId)
+          ? activeMemberId
+          : squad.members[0]?.id) ?? "";
+      if (fallback) setSelectedId(fallback);
+    }
+  }, [squad.members, activeMemberId, selectedId]);
+
   const handleCreateMemberSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNick.trim()) return;
@@ -143,21 +154,23 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
               <button
                 key={m.id}
                 onClick={() => setSelectedId(m.id)}
-                className={`relative overflow-hidden px-3 py-2 rounded-xl border text-left transition duration-150 flex items-center gap-2.5 ${
+                className={`relative overflow-hidden px-3.5 py-2 rounded-xl border text-left transition-all duration-150 flex items-center gap-2.5 ${
                   isSelected
-                    ? "bg-[#18181C] border-indigo-400/50 text-white"
-                    : "bg-[#111114] border-white/[0.07] text-zinc-400 hover:bg-[#18181C] hover:text-zinc-200 hover:border-white/[0.13]"
+                    ? "bg-[#181822] border-indigo-400/55 text-white shadow-[0_0_20px_-6px_rgba(99,102,241,0.45)]"
+                    : "bg-[#111116]/90 border-white/[0.08] text-zinc-400 hover:bg-[#181820] hover:text-zinc-200 hover:border-white/[0.16]"
                 }`}
               >
                 <SmartImg
                   candidates={getMemberBannerCandidates(m)}
-                  className="absolute inset-0 w-full h-full object-cover object-[center_22%] opacity-25 pointer-events-none"
+                  className="absolute inset-0 w-full h-full object-cover object-[center_22%] opacity-30 pointer-events-none"
                   hideOnFail
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#111114]/90 via-[#111114]/65 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D13]/92 via-[#0D0D13]/68 to-transparent pointer-events-none" />
                 <SmartImg
                   candidates={getMemberAvatarCandidates(m, memberAccs)}
-                  className="relative w-7 h-7 rounded-full border border-white/15 object-cover object-top shrink-0"
+                  className={`relative w-7 h-7 rounded-full border ${
+                    isSelected ? "border-indigo-300/60" : "border-white/20"
+                  } object-cover object-top shrink-0`}
                 />
                 <div className="relative flex items-center gap-1.5">
                   <RoleIcon role={m.role_main} className="w-3 h-3 text-zinc-300" />
@@ -169,7 +182,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   </span>
                   {isMe && (
                     <span
-                      className="w-1.5 h-1.5 rounded-full bg-emerald-400"
+                      className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]"
                       title="Twój profil"
                     />
                   )}

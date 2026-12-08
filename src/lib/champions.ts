@@ -94,6 +94,21 @@ function ensureLatestDDragonVersion(): void {
     .catch(() => {});
 }
 
+if (typeof fetch === "function") {
+  ensureLatestDDragonVersion();
+}
+
+export function getProfileIconCandidates(iconId: number): string[] {
+  const id = iconId && iconId > 0 ? Math.round(iconId) : 29;
+  return [
+    ...new Set([
+      `https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/img/profileicon/${id}.png`,
+      profileIconUrl(id),
+      `https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/img/profileicon/29.png`,
+    ]),
+  ];
+}
+
 export function getChampionKey(championOrSkinId: number): string {
   const champ =
     championOrSkinId >= 1000
@@ -222,7 +237,7 @@ export function getMemberAvatarCandidates(
     candidates.push(custom);
   }
   if (member.avatar_icon_id && member.avatar_icon_id > 0) {
-    candidates.push(profileIconUrl(member.avatar_icon_id));
+    candidates.push(...getProfileIconCandidates(member.avatar_icon_id));
   }
   const tileUrl = member.avatar_tile_url?.trim();
   if (tileUrl && /^https?:\/\//i.test(tileUrl)) {
@@ -234,7 +249,7 @@ export function getMemberAvatarCandidates(
   const firstAccIcon = memberAccounts?.find((a) => a.profile_icon_id > 0)
     ?.profile_icon_id;
   if (firstAccIcon) {
-    candidates.push(profileIconUrl(firstAccIcon));
+    candidates.push(...getProfileIconCandidates(firstAccIcon));
   }
   return [...new Set(candidates.filter(Boolean))];
 }
@@ -260,11 +275,11 @@ export function getMemberBannerCandidates(member: SquadMember): string[] {
       : baseChampFromAvatar;
 
   const list: string[] = [];
+  list.push(getSkinSplashUrl(bannerChamp, member.banner_skin_id));
   const savedSplash = member.banner_splash_url?.trim();
   if (savedSplash && /^https?:\/\//i.test(savedSplash)) {
     list.push(savedSplash);
   }
-  list.push(getSkinSplashUrl(bannerChamp, member.banner_skin_id));
   list.push(getSkinSplashUrl(bannerChamp, bannerChamp * 1000));
   return [...new Set(list.filter(Boolean))];
 }

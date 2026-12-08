@@ -18,12 +18,13 @@ import {
   fetchChampionSkins,
   getChampionIconCandidates,
   getChampionName,
+  getProfileIconCandidates,
   getSkinSplashUrl,
   getSkinTileUrl,
   getStaticChampionOptions,
   ROLE_LABELS,
 } from "../lib/champions";
-import { profileIconUrl, tierStyle } from "../lib/ranks";
+import { tierStyle } from "../lib/ranks";
 import { hashPin, UpdateMemberProfileInput } from "../lib/squadService";
 import { RoleIcon } from "./RoleIcon";
 import { SmartImg } from "./SmartImg";
@@ -201,7 +202,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
       list.push(avatarCustomUrl.trim());
     }
     if (avatarMode === "SUMMONER_ICON" && avatarIconId > 0) {
-      list.push(profileIconUrl(avatarIconId));
+      list.push(...getProfileIconCandidates(avatarIconId));
     }
     if (
       avatarMode === "CHAMP_OR_SKIN" &&
@@ -508,10 +509,10 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                             <div className="aspect-[16/10] w-full overflow-hidden bg-zinc-900 relative">
                               <SmartImg
                                 candidates={[
-                                  skin.splashUrl,
                                   getSkinSplashUrl(skin.championId, skin.id),
-                                  skin.tileUrl,
+                                  skin.splashUrl,
                                   getSkinTileUrl(skin.championId, skin.id),
+                                  skin.tileUrl,
                                 ]}
                                 alt={skin.name}
                                 className="w-full h-full object-cover object-[center_20%] group-hover:scale-105 transition-transform duration-200"
@@ -694,10 +695,9 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                                     : "bg-[#09090B] border-white/[0.07] text-zinc-300 hover:bg-[#18181C]"
                                 }`}
                               >
-                                <img
-                                  src={profileIconUrl(acc.profile_icon_id)}
-                                  alt=""
-                                  className="w-6 h-6 rounded-md"
+                                <SmartImg
+                                  candidates={getProfileIconCandidates(acc.profile_icon_id)}
+                                  className="w-6 h-6 rounded-md object-cover"
                                 />
                                 <span className="font-num">
                                   {acc.game_name}#{acc.tag_line}
@@ -738,9 +738,8 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                                   : "border-transparent opacity-70 hover:opacity-100"
                               }`}
                             >
-                              <img
-                                src={profileIconUrl(iconId)}
-                                alt=""
+                              <SmartImg
+                                candidates={getProfileIconCandidates(iconId)}
                                 loading="lazy"
                                 className="w-full aspect-square rounded-md object-cover"
                               />

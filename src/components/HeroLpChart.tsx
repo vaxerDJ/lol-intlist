@@ -480,7 +480,7 @@ export const HeroLpChart: React.FC<HeroLpChartProps> = ({
               left: `${Math.min(74, Math.max(16, hoveredPoint.xPct))}%`,
               top: `${Math.max(0, hoveredPoint.yPct - 16)}%`,
             }}
-            className="absolute z-20 -translate-x-1/2 -translate-y-full px-3 py-2 rounded-lg bg-[#18181C]/95 backdrop-blur-md border border-white/[0.13] text-xs pointer-events-none whitespace-nowrap"
+            className="absolute z-20 -translate-x-1/2 -translate-y-full px-3 py-2 rounded-lg bg-[#12121A]/95 backdrop-blur-xl border border-white/[0.15] shadow-2xl shadow-black/75 text-xs pointer-events-none whitespace-nowrap"
           >
             <div className="flex items-center gap-1.5 font-medium text-zinc-100">
               <span
@@ -530,6 +530,13 @@ export const HeroLpChart: React.FC<HeroLpChartProps> = ({
         ) : (
           <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-56 overflow-visible">
             <defs>
+              <filter id="lp-line-glow" x="-10%" y="-25%" width="120%" height="150%">
+                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
               {series.map((s) => (
                 <linearGradient
                   key={`grad-${s.account.id}`}
@@ -539,7 +546,7 @@ export const HeroLpChart: React.FC<HeroLpChartProps> = ({
                   x2="0"
                   y2="1"
                 >
-                  <stop offset="0%" stopColor={s.color} stopOpacity="0.16" />
+                  <stop offset="0%" stopColor={s.color} stopOpacity="0.24" />
                   <stop offset="100%" stopColor={s.color} stopOpacity="0.0" />
                 </linearGradient>
               ))}
@@ -626,8 +633,9 @@ export const HeroLpChart: React.FC<HeroLpChartProps> = ({
                     d={linePath}
                     fill="none"
                     stroke={serie.color}
-                    strokeWidth={hoveredAccountId === serie.account.id ? 2.6 : 2}
+                    strokeWidth={hoveredAccountId === serie.account.id ? 2.8 : 2.2}
                     strokeLinecap="round"
+                    filter="url(#lp-line-glow)"
                   />
 
                   {coords.map((c, idx) => (
@@ -660,29 +668,29 @@ export const HeroLpChart: React.FC<HeroLpChartProps> = ({
 
                   {/* Ikona konta na końcu linii */}
                   <g
-                    transform={`translate(${last.x + 8}, ${last.y - 9})`}
+                    transform={`translate(${last.x + 8}, ${last.y - 10})`}
                     className="cursor-pointer"
                     onClick={() =>
                       onSelectMember && onSelectMember(serie.account.member_id)
                     }
                   >
                     <clipPath id={`clip-end-${serie.account.id}`}>
-                      <circle cx="9" cy="9" r="8" />
+                      <circle cx="10" cy="10" r="8.5" />
                     </clipPath>
                     <circle
-                      cx="9"
-                      cy="9"
-                      r="9"
-                      fill="#111114"
+                      cx="10"
+                      cy="10"
+                      r="10"
+                      fill="#111116"
                       stroke={serie.color}
-                      strokeWidth="1.5"
+                      strokeWidth="1.75"
                     />
                     <image
                       href={profileIconUrl(serie.account.profile_icon_id)}
-                      x="1"
-                      y="1"
-                      width="16"
-                      height="16"
+                      x="1.5"
+                      y="1.5"
+                      width="17"
+                      height="17"
                       clipPath={`url(#clip-end-${serie.account.id})`}
                     />
                   </g>
